@@ -1,0 +1,1 @@
+"""StashNode package."""

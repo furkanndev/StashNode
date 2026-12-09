@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="tr" data-lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StashNode</title>
+  <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; padding: 24px 16px; background: #0d0d0d; color: #f5f5f5; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; line-height: 1.5; }
+    main { max-width: 640px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 18px; }
+    header img { width: 72px; height: 72px; border-radius: 18px; display: block; margin: 0 auto 10px; }
+    h1 { margin: 0; font-size: 22px; }
+    h1 small { font-size: 12px; font-weight: 600; color: #d1a03e; border: 1px solid #3a3020; border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
+    h2 { margin: 0 0 10px; font-size: 16px; }
+    p { margin: 0 0 10px; font-size: 14px; }
+    .muted { color: #a3a3a3; }
+    section { padding: 18px 20px; margin-bottom: 14px; border-radius: 16px; background: #171717; border: 1px solid #262626; }
+    ol, ul { margin: 0; padding-left: 20px; font-size: 14px; }
+    li { margin-bottom: 6px; }
+    code { background: #262626; border-radius: 6px; padding: 1px 6px; font-size: 13px; overflow-wrap: anywhere; }
+    .address { display: block; padding: 10px 12px; margin-bottom: 10px; user-select: all; }
+    label { display: block; margin-bottom: 4px; font-size: 13px; color: #a3a3a3; }
+    input { width: 100%; padding: 11px 12px; margin-bottom: 12px; border-radius: 8px; border: 1px solid #333; background: #0d0d0d; color: #f5f5f5; font-size: 16px; }
+    button { background: #d1a03e; color: #0d0d0d; border: 0; border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    button.plain { background: #262626; color: #f5f5f5; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tabs button { flex: 1; background: #171717; color: #a3a3a3; border: 1px solid #262626; }
+    .tabs button[aria-selected="true"] { background: #d1a03e; color: #0d0d0d; border-color: #d1a03e; }
+    #result { margin: 12px 0 0; overflow-wrap: anywhere; }
+    .ok { color: #6fcf7a; }
+    .bad { color: #ff7b72; }
+    #jobs { list-style: none; padding: 0; }
+    #jobs li { padding: 10px 0; border-top: 1px solid #262626; overflow-wrap: anywhere; }
+    summary { cursor: pointer; color: #d1a03e; font-size: 14px; margin-bottom: 10px; }
+    .drawing { display: block; width: 100%; max-width: 430px; margin: 0 auto 8px; border-radius: 12px; }
+    nav { text-align: center; }
+    :root[data-lang="tr"] body [lang="en"], :root[data-lang="en"] body [lang="tr"] { display: none !important; }
+    .langs { display: flex; justify-content: flex-end; gap: 6px; max-width: 640px; margin: 0 auto 8px; }
+    .langs button { padding: 4px 10px; font-size: 12px; background: #171717; color: #a3a3a3; border: 1px solid #262626; }
+    .langs button[aria-pressed="true"] { background: #d1a03e; color: #0d0d0d; border-color: #d1a03e; }
+    a { color: #d1a03e; text-decoration: none; margin: 0 8px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="langs">
+      <button type="button" data-set-lang="tr">TR</button>
+      <button type="button" data-set-lang="en">EN</button>
+    </div>
+
+    <header>
+      <img src="/icon.png" alt="">
+      <h1>StashNode <small>v{{VERSION}}</small></h1>
+      <p class="muted" lang="tr">Instagram, X, TikTok, Facebook ve YouTube medya indirici</p>
+      <p class="muted" lang="en">Instagram, X, TikTok, Facebook and YouTube media downloader</p>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="web"><span lang="tr">İndir (PC / Web)</span><span lang="en">Download (PC / Web)</span></button>
+      <button type="button" role="tab" data-tab="iphone">iPhone</button>
+      <button type="button" role="tab" data-tab="android">Android</button>
+    </div>
+
+    <section id="keybox" hidden>
+      <label for="apikey"><span lang="tr">API anahtarı (sunucuda <code>API_KEY</code> tanımlı; bu tarayıcıda saklanır)</span><span lang="en">API key (<code>API_KEY</code> is set on the server; stored in this browser)</span></label>
+      <input id="apikey" type="password" autocomplete="off">
+    </section>
+
+    <div data-panel="web">
+      <section>
+        <h2 lang="tr">Bağlantıdan indir</h2>
+        <h2 lang="en">Download from a link</h2>
+        <form id="form">
+          <label for="link"><span lang="tr">Instagram, X, TikTok, Facebook veya YouTube bağlantısı</span><span lang="en">Instagram, X, TikTok, Facebook or YouTube link</span></label>
+          <input id="link" type="text" inputmode="url" autocomplete="off">
+          <label for="folder"><span lang="tr">Klasör (isteğe bağlı, ör. medias/tiktok/edits)</span><span lang="en">Folder (optional, e.g. medias/tiktok/edits)</span></label>
+          <input id="folder" type="text" autocomplete="off" list="folders">
+          <datalist id="folders"></datalist>
+          <button type="submit" id="submit"><span lang="tr">İndir</span><span lang="en">Download</span></button>
+        </form>
+        <p id="result" role="status"></p>
+        <p class="muted" lang="tr">Dosyalar bu cihaza değil, sunucudaki indirme klasörüne kaydedilir. Samba paylaşımından açabilirsiniz.</p>
+        <p class="muted" lang="en">Files are saved to the download folder on the server, not to this device. Open them from the Samba share.</p>
+      </section>
+
+      <section>
+        <h2 lang="tr">Son indirmeler</h2>
+        <h2 lang="en">Recent downloads</h2>
+        <ul id="jobs"></ul>
+        <p id="jobsnote" class="muted"></p>
+        <button type="button" class="plain" id="refresh"><span lang="tr">Yenile</span><span lang="en">Refresh</span></button>
+      </section>
+
+      <section>
+        <h2 lang="tr">Başka diske indirme</h2>
+        <h2 lang="en">Downloading to another disk</h2>
+        <p lang="tr"><b>Klasör</b> kutusuna yazdığınız yol dosyanın nereye ineceğini belirler. Büyük/küçük harf önemlidir.</p>
+        <p lang="en">What you type in the <b>Folder</b> box decides where the file goes. Upper and lower case matter.</p>
+        <ul>
+          <li lang="tr">Boş: ana disk (<code>instagram</code>, <code>x</code>, <code>tiktok</code>, <code>facebook</code>).</li>
+          <li lang="en">Empty: main disk (<code>instagram</code>, <code>x</code>, <code>tiktok</code>, <code>facebook</code>).</li>
+          <li lang="tr"><code>videolar</code>: ana diskte <code>videolar</code> klasörü.</li>
+          <li lang="en"><code>videos</code>: a <code>videos</code> folder on the main disk.</li>
+          <li lang="tr"><code>Depo</code>: depo diski, ana diskteki yapıyla (<code>instagram</code>, <code>instagram/stories</code>, <code>x</code>, <code>tiktok</code>, <code>facebook</code>). Samba'da <b>Depo → StashNode</b>.</li>
+          <li lang="en"><code>Depo</code>: the storage disk, with the same layout as the main disk (<code>instagram</code>, <code>instagram/stories</code>, <code>x</code>, <code>tiktok</code>, <code>facebook</code>). In Samba: <b>Depo → StashNode</b>.</li>
+          <li lang="tr"><code>Diskler/DiskAdi</code>: harici disk, aynı yapıyla.</li>
+          <li lang="en"><code>Diskler/DiskName</code>: an external disk, same layout.</li>
+          <li lang="tr"><code>Depo/videolar</code> gibi bir alt klasör yazarsanız dosyalar platforma ayrılmadan doğrudan oraya iner.</li>
+          <li lang="en">With a subfolder such as <code>Depo/videos</code>, files go straight there without platform folders.</li>
+        </ul>
+        <p class="muted" lang="tr">Klasör adlarında Türkçe harfler ve boşluklar sadeleştirilir (<code>Müzik klipleri</code> → <code>Muzik_klipleri</code>), baştaki ve sondaki <code>_ - .</code> silinir. Diske ad verirken yalnızca İngilizce harf ve rakam kullanın.</p>
+        <p class="muted" lang="en">Turkish letters and spaces in folder names are simplified (<code>Müzik klipleri</code> → <code>Muzik_klipleri</code>), and leading or trailing <code>_ - .</code> are removed. Name disks with English letters and digits only.</p>
+        <p lang="tr"><b>Harici disk eklemek:</b> diski sunucuya takın, NextLoom panelinin disk ekranından ekleyin ve verdiğiniz adı <code>DiskAdi</code> yerine yazın. Çıkarmadan önce panelden kaldırın.</p>
+        <p lang="en"><b>Adding an external disk:</b> plug it into the server, add it on the disk screen of the NextLoom panel, and use the name you gave it in place of <code>DiskName</code>. Remove it in the panel before unplugging.</p>
+        <p class="muted" lang="tr"><code>Depo</code> ve <code>Diskler</code> yalnızca sunucuda bu diskler bağlanmışsa çalışır (README: "Başka disklere indirme"). Bağlı değilse ana diskte o adla sıradan bir klasör oluşur.</p>
+        <p class="muted" lang="en"><code>Depo</code> and <code>Diskler</code> work only if these disks are mounted on the server (README: "Başka disklere indirme"). Otherwise an ordinary folder with that name is created on the main disk.</p>
+      </section>
+
+      <section>
+        <h2 lang="tr">Bilgisayarda kullanım</h2>
+        <h2 lang="en">Using it on a computer</h2>
+        <ol>
+          <li lang="tr">Bu sayfayı bilgisayarın tarayıcısında açıp yer imlerine ekleyin.</li>
+          <li lang="en">Open this page in your computer's browser and bookmark it.</li>
+          <li lang="tr">Bağlantıyı yukarıdaki kutuya yapıştırıp <b>İndir</b>'e basın.</li>
+          <li lang="en">Paste the link into the box above and press <b>Download</b>.</li>
+          <li lang="tr">Sonucu düğmenin altında ve <b>Son indirmeler</b> listesinde görün.</li>
+          <li lang="en">See the result under the button and in the <b>Recent downloads</b> list.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2 lang="tr">"Bağlantı gizli değil" uyarısı çıkıyorsa (Windows)</h2>
+        <h2 lang="en">If you see a "connection is not private" warning (Windows)</h2>
+        <p class="muted" lang="tr">Yalnızca kendi sunucunuzun sertifikasını yükleyin.</p>
+        <p class="muted" lang="en">Install only your own server's certificate.</p>
+        <ol>
+          <li lang="tr">NextLoom panelinde <b>Cihaza sertifika kur (Android / iPhone)</b> kartındaki <b>Sertifikayı indir</b> düğmesine basın.</li>
+          <li lang="en">In the NextLoom panel, press <b>Sertifikayı indir</b> (Download certificate) on the <b>Cihaza sertifika kur (Android / iPhone)</b> card.</li>
+          <li lang="tr">İnen dosyaya çift tıklayıp <b>Sertifika Yükle</b> deyin.</li>
+          <li lang="en">Double-click the downloaded file and choose <b>Install Certificate</b>.</li>
+          <li lang="tr"><b>Yerel Makine</b> seçin (yönetici onayı ister).</li>
+          <li lang="en">Choose <b>Local Machine</b> (needs administrator approval).</li>
+          <li lang="tr"><b>Tüm sertifikaları aşağıdaki depolama alanına yerleştir → Gözat → Güvenilen Kök Sertifika Yetkilileri</b> seçin.</li>
+          <li lang="en">Choose <b>Place all certificates in the following store → Browse → Trusted Root Certification Authorities</b>.</li>
+          <li lang="tr"><b>Son</b> deyin, tarayıcıyı kapatıp yeniden açın.</li>
+          <li lang="en">Choose <b>Finish</b>, then close and reopen the browser.</li>
+        </ol>
+      </section>
+    </div>
+
+    <div data-panel="iphone" hidden>
+      <section>
+        <h2 lang="tr">Kestirmede kullanılacak adres</h2>
+        <h2 lang="en">Address to use in the shortcut</h2>
+        <code class="address" data-endpoint="/download?wait=true"></code>
+        <button type="button" data-copy><span lang="tr">Adresi kopyala</span><span lang="en">Copy address</span></button>
+      </section>
+
+      <section>
+        <h2 lang="tr">1. Sertifika (adres https ile başlıyorsa)</h2>
+        <h2 lang="en">1. Certificate (if the address starts with https)</h2>
+        <p class="muted" lang="tr">Sunucu kendi imzaladığı bir sertifika kullanıyorsa önce iPhone'a tanıtın, yoksa kestirme SSL hatası verir.</p>
+        <p class="muted" lang="en">If the server uses a self-signed certificate, make the iPhone trust it first, otherwise the shortcut fails with an SSL error.</p>
+        <ol>
+          <li lang="tr">Sertifikayı iPhone'da Safari ile indirin. NextLoom panelinde: <b>Cihaza sertifika kur (Android / iPhone)</b>.</li>
+          <li lang="en">Download the certificate on the iPhone with Safari. In the NextLoom panel: <b>Cihaza sertifika kur (Android / iPhone)</b>.</li>
+          <li lang="tr"><b>Ayarlar → Genel → VPN ve Aygıt Yönetimi</b> altından profili yükleyin.</li>
+          <li lang="en">Install the profile under <b>Settings → General → VPN &amp; Device Management</b>.</li>
+          <li lang="tr"><b>Ayarlar → Genel → Hakkında → Sertifika Güven Ayarları</b> bölümünde sertifikayı açın.</li>
+          <li lang="en">Turn the certificate on under <b>Settings → General → About → Certificate Trust Settings</b>.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2 lang="tr">2. Kestirmeyi oluşturun (Shortcuts, İngilizce arayüz)</h2>
+        <h2 lang="en">2. Build the shortcut (Shortcuts app)</h2>
+        <details>
+          <summary><span lang="tr">Normal kestirme (görsel)</span><span lang="en">Basic shortcut (picture)</span></summary>
+          <img class="drawing" lang="tr" src="/guide/kestirme-normal.png" alt="Normal kestirme eylem sırası" loading="lazy">
+          <img class="drawing" lang="en" src="/guide/kestirme-normal-en.png" alt="Basic shortcut action order" loading="lazy">
+          <p class="muted" lang="tr">iPhone ekran görüntüleri (disk seçmeli kestirmeden, menü bölümü çıkarılarak). <code>SUNUCU-ADRESİ</code> yerine sayfanın üstündeki adresi yazın.</p>
+          <p class="muted" lang="en">iPhone screenshots (taken from the disk menu shortcut, with the menu part removed). Replace <code>SERVER-ADDRESS</code> with the address at the top of this page.</p>
+        </details>
+        <p lang="tr"><b>A. Yeni kestirme ve paylaşım menüsü</b></p>
+        <p lang="en"><b>A. New shortcut and Share Sheet</b></p>
+        <ol>
+          <li lang="tr"><b>Shortcuts</b> uygulamasını açın, sağ üstteki <b>+</b> düğmesine dokunun.</li>
+          <li lang="en">Open the <b>Shortcuts</b> app and tap <b>+</b> in the top right.</li>
+          <li lang="tr">Üstteki <b>New Shortcut</b> adına dokunun, <b>Rename</b> deyip <code>StashNode</code> yazın.</li>
+          <li lang="en">Tap the name <b>New Shortcut</b> at the top, choose <b>Rename</b> and type <code>StashNode</code>.</li>
+          <li lang="tr">Alttaki <b>ⓘ</b> simgesine dokunup <b>Show in Share Sheet</b> anahtarını açın.</li>
+          <li lang="en">Tap <b>ⓘ</b> at the bottom and turn on <b>Show in Share Sheet</b>.</li>
+          <li lang="tr">Altında beliren <b>Receive</b> satırında yalnızca <b>URLs</b> ve <b>Text</b> açık kalsın, <b>Done</b> deyin.</li>
+          <li lang="en">In the <b>Receive</b> line that appears, leave only <b>URLs</b> and <b>Text</b> on, then tap <b>Done</b>.</li>
+        </ol>
+        <p lang="tr"><b>B. Bağlantıyı paylaşımdan veya panodan alın</b></p>
+        <p lang="en"><b>B. Take the link from the Share Sheet or the clipboard</b></p>
+        <p class="muted" lang="tr">Paylaş menüsünden gelirse o bağlantı, kestirmeyi doğrudan açarsanız kopyaladığınız bağlantı kullanılır.</p>
+        <p class="muted" lang="en">From the Share menu that link is used; if you run the shortcut directly, the link you copied is used.</p>
+        <ol>
+          <li lang="tr"><b>Search Actions</b> kutusuna <code>If</code> yazıp ekleyin.</li>
+          <li lang="en">In <b>Search Actions</b>, type <code>If</code> and add it.</li>
+          <li lang="tr"><b>If</b> satırındaki <b>Input</b> alanında <code>Shortcut Input</code>, koşulda <b>does not have any value</b> seçin.</li>
+          <li lang="en">In the <b>If</b> line set <b>Input</b> to <code>Shortcut Input</code> and the condition to <b>does not have any value</b>.</li>
+          <li lang="tr"><code>Get Clipboard</code> eylemini ekleyin, basılı tutup <b>If</b> ile <b>Otherwise</b> arasına sürükleyin.</li>
+          <li lang="en">Add <code>Get Clipboard</code>, then hold and drag it between <b>If</b> and <b>Otherwise</b>.</li>
+          <li lang="tr"><code>Text</code> eylemini ekleyin, <b>Otherwise</b> ile <b>End If</b> arasına sürükleyin.</li>
+          <li lang="en">Add a <code>Text</code> action and drag it between <b>Otherwise</b> and <b>End If</b>.</li>
+          <li lang="tr"><b>Text</b> kutusunun içine dokunup klavyenin üstünden <code>Shortcut Input</code> seçin.</li>
+          <li lang="en">Tap inside the <b>Text</b> box and choose <code>Shortcut Input</code> above the keyboard.</li>
+        </ol>
+        <p lang="tr"><b>C. Sunucuya gönderin</b></p>
+        <p lang="en"><b>C. Send it to the server</b></p>
+        <ol>
+          <li lang="tr"><b>End If</b> altına <code>Get Contents of URL</code> eylemini ekleyin.</li>
+          <li lang="en">Add <code>Get Contents of URL</code> below <b>End If</b>.</li>
+          <li lang="tr"><b>URL</b> alanına sayfanın üstündeki adresi yapıştırın (<code>https</code> ise <code>https</code> kalmalı).</li>
+          <li lang="en">Paste the address from the top of this page into <b>URL</b> (keep <code>https</code> if it is <code>https</code>).</li>
+          <li lang="tr">Yanındaki ok simgesiyle ayrıntıları açın, <b>Method</b> için <b>POST</b> seçin.</li>
+          <li lang="en">Open the details with the arrow next to it and set <b>Method</b> to <b>POST</b>.</li>
+          <li lang="tr"><b>Headers</b>: sunucuda <code>API_KEY</code> tanımlıysa anahtar <code>X-API-Key</code>, değer API anahtarınız. Değilse boş bırakın.</li>
+          <li lang="en"><b>Headers</b>: if the server has an <code>API_KEY</code>, add key <code>X-API-Key</code> with your API key as the value. Otherwise leave it empty.</li>
+          <li lang="tr"><b>Request Body</b> için <b>JSON</b> seçin, <b>Add new field → Text</b> deyin.</li>
+          <li lang="en">Set <b>Request Body</b> to <b>JSON</b>, then <b>Add new field → Text</b>.</li>
+          <li lang="tr">Aynı satırın soluna <code>url</code> yazın, sağında klavyenin üstünden <code>If Result</code> seçin. İki ayrı satır olmamalı.</li>
+          <li lang="en">Type <code>url</code> on the left of that row and choose <code>If Result</code> above the keyboard for the right side. It must be one row, not two.</li>
+        </ol>
+        <p lang="tr"><b>D. Sonucu gösterin</b></p>
+        <p lang="en"><b>D. Show the result</b></p>
+        <ol>
+          <li lang="tr"><code>Get Dictionary Value</code> ekleyin: <b>Get</b> <code>Value</code>, <b>Key</b> <code>message</code>, <b>Dictionary</b> <code>Contents of URL</code>.</li>
+          <li lang="en">Add <code>Get Dictionary Value</code>: <b>Get</b> <code>Value</code>, <b>Key</b> <code>message</code>, <b>Dictionary</b> <code>Contents of URL</code>.</li>
+          <li lang="tr"><code>Show Notification</code> ekleyin, metin olarak <code>Dictionary Value</code> seçin.</li>
+          <li lang="en">Add <code>Show Notification</code> and choose <code>Dictionary Value</code> as its text.</li>
+          <li lang="tr">Bildirim görünmezse <b>Settings → Notifications → Shortcuts</b> ayarını açın.</li>
+          <li lang="en">If no notification appears, turn on <b>Settings → Notifications → Shortcuts</b>.</li>
+        </ol>
+        <p lang="tr"><b>E. Ana ekrana ekleyin</b></p>
+        <p lang="en"><b>E. Add to the Home Screen</b></p>
+        <ol>
+          <li lang="tr"><b>ⓘ → Add to Home Screen</b> deyin.</li>
+          <li lang="en">Choose <b>ⓘ → Add to Home Screen</b>.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2 lang="tr">3. İsteğe bağlı: İndirirken disk ve klasör seçin</h2>
+        <h2 lang="en">3. Optional: choose a disk and folder while downloading</h2>
+        <details>
+          <summary><span lang="tr">Disk seçmeli kestirme (görsel)</span><span lang="en">Shortcut with disk menu (picture)</span></summary>
+          <img class="drawing" lang="tr" src="/guide/kestirme-disk-secmeli.png" alt="Disk seçmeli kestirme eylem sırası" loading="lazy">
+          <img class="drawing" lang="en" src="/guide/kestirme-disk-secmeli-en.png" alt="Disk menu shortcut action order" loading="lazy">
+          <p class="muted" lang="tr">iPhone ekran görüntüleri. <code>SUNUCU-ADRESİ</code> yerine sayfanın üstündeki adresi yazın. Görüntüde <b>Prompt</b> boş ve harici disk seçeneği yok.</p>
+          <p class="muted" lang="en">iPhone screenshots. Replace <code>SERVER-ADDRESS</code> with the address at the top of this page. In the pictures <b>Prompt</b> is empty and there is no external disk option. <code>Ana disk</code> means main disk.</p>
+        </details>
+        <p class="muted" lang="tr">Her indirmede nereye kaydedileceğini soran bir menü ekler. Menü adları iOS sürümüne göre farklı olabilir. Harici disk seçeneği cihazda denenmedi.</p>
+        <p class="muted" lang="en">Adds a menu that asks where to save each download. Menu names may differ between iOS versions. The external disk option has not been tried on a device.</p>
+        <ol>
+          <li lang="tr"><b>End If</b> ile <b>Get Contents of URL</b> arasına <code>Choose from Menu</code> eylemini ekleyin.</li>
+          <li lang="en">Add <code>Choose from Menu</code> between <b>End If</b> and <b>Get Contents of URL</b>.</li>
+          <li lang="tr"><b>Prompt</b> alanına <code>Nereye?</code> yazın. Menü seçeneklerini <code>Ana disk</code>, <code>Depo</code>, <code>Harici disk</code> yapın (üçüncü seçenek için <b>Add new item</b>).</li>
+          <li lang="en">Type <code>Where?</code> into <b>Prompt</b>. Name the options <code>Main disk</code>, <code>Depo</code> and <code>External disk</code> (use <b>Add new item</b> for the third).</li>
+          <li lang="tr"><code>Ana disk</code> altına boş bir <code>Text</code> eylemi koyun.</li>
+          <li lang="en">Put an empty <code>Text</code> action under <code>Main disk</code>.</li>
+          <li lang="tr"><code>Depo</code> altına <code>Text</code> koyup yalnızca <code>Depo</code> yazın.</li>
+          <li lang="en">Under <code>Depo</code> add <code>Text</code> containing only <code>Depo</code>.</li>
+          <li lang="tr"><code>Harici disk</code> altına <code>Text</code> koyup <code>Diskler/DiskAdi</code> yazın (panelde diske verdiğiniz adla). Harici diskiniz yoksa bu seçeneği eklemeyin.</li>
+          <li lang="en">Under <code>External disk</code> add <code>Text</code> containing <code>Diskler/DiskName</code> (the name you gave the disk in the panel). Skip this option if you have no external disk.</li>
+          <li lang="tr"><b>Get Contents of URL</b> içindeki JSON'a <b>Add new field → Text</b> ile ikinci satır ekleyin: sola <code>folder</code>, sağa klavyenin üstünden <code>Menu Result</code>.</li>
+          <li lang="en">In the JSON inside <b>Get Contents of URL</b>, use <b>Add new field → Text</b> for a second row: <code>folder</code> on the left, <code>Menu Result</code> from above the keyboard on the right.</li>
+          <li lang="tr"><code>url</code> satırı <code>If Result</code> olarak kalmalı.</li>
+          <li lang="en">The <code>url</code> row must stay <code>If Result</code>.</li>
+        </ol>
+        <p class="muted" lang="tr">Klasörü her seferinde elle yazmak isterseniz menü yerine <code>Ask for Input</code> ekleyip <code>folder</code> alanında <code>Provided Input</code> seçin. Tek bir yere indirecekseniz <code>folder</code> alanına yolu doğrudan yazın.</p>
+        <p class="muted" lang="en">To type the folder each time, use <code>Ask for Input</code> instead of the menu and choose <code>Provided Input</code> for <code>folder</code>. If you always use one place, type the path straight into <code>folder</code>.</p>
+      </section>
+
+      <section>
+        <h2 lang="tr">4. Kullanım ve sorun giderme</h2>
+        <h2 lang="en">4. Use and troubleshooting</h2>
+        <ul>
+          <li lang="tr">Instagram, X veya Facebook: <b>Paylaş → StashNode</b>.</li>
+          <li lang="en">Instagram, X or Facebook: <b>Share → StashNode</b>.</li>
+          <li lang="tr">TikTok: <b>Bağlantıyı Kopyala</b>, sonra StashNode kestirmesine dokunun.</li>
+          <li lang="en">TikTok: <b>Copy Link</b>, then tap the StashNode shortcut.</li>
+          <li lang="tr">Belirli bir diske veya klasöre indirmek için yukarıdaki 3. adıma bakın.</li>
+          <li lang="en">To download to a particular disk or folder, see step 3 above.</li>
+          <li lang="tr"><b>Conversion hatası</b>: sunucudan beklenen yanıt gelmemiştir. Adresin <code>https</code>/<code>http</code> kısmını ve portunu yukarıdakiyle karşılaştırın.</li>
+          <li lang="en"><b>Conversion error</b>: the server did not send the expected reply. Compare the <code>https</code>/<code>http</code> part and the port with the address above.</li>
+          <li lang="tr">Sunucunun adresi veya portu değişirse kestirmedeki URL'yi elle güncelleyin.</li>
+          <li lang="en">If the server's address or port changes, update the URL in the shortcut by hand.</li>
+          <li lang="tr">Ev dışında kullanmak için VPN açıkken telefonun bu sayfadaki adrese erişebilmesi gerekir.</li>
+          <li lang="en">To use it away from home, the phone must reach the address on this page over your VPN.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div data-panel="android" hidden>
+      <section>
+        <h2 lang="tr">1. Sertifika (adres https ile başlıyorsa)</h2>
+        <h2 lang="en">1. Certificate (if the address starts with https)</h2>
+        <ol>
+          <li lang="tr">Sertifikayı indirin. NextLoom panelinde: <b>Cihaza sertifika kur (Android / iPhone)</b> → <b>Android</b>.</li>
+          <li lang="en">Download the certificate. In the NextLoom panel: <b>Cihaza sertifika kur (Android / iPhone)</b> → <b>Android</b>.</li>
+          <li lang="tr">Android ayarlarında <b>Sertifika yükle → CA sertifikası</b> ile yükleyin (menü yeri marka ve sürüme göre değişir; ayarlarda "sertifika" diye aratın).</li>
+          <li lang="en">Install it in Android settings with <b>Install a certificate → CA certificate</b> (the location varies by brand and version; search settings for "certificate").</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2 lang="tr">2. En kolay yol: bu web sayfası</h2>
+        <h2 lang="en">2. Easiest way: this web page</h2>
+        <ol>
+          <li lang="tr">Bu sayfayı telefonda Chrome ile açın, <b>⋮ → Ana ekrana ekle</b> deyin.</li>
+          <li lang="en">Open this page in Chrome on the phone and choose <b>⋮ → Add to Home screen</b>.</li>
+          <li lang="tr">Instagram, X, TikTok veya Facebook'ta <b>Bağlantıyı kopyala</b>'ya dokunun.</li>
+          <li lang="en">In Instagram, X, TikTok or Facebook tap <b>Copy link</b>.</li>
+          <li lang="tr">Ana ekrandan StashNode'u açın, <b>İndir</b> sekmesine yapıştırın.</li>
+          <li lang="en">Open StashNode from the home screen and paste it into the <b>Download</b> tab.</li>
+        </ol>
+      </section>
+
+      <section>
+        <h2 lang="tr">3. İsteğe bağlı: Paylaş menüsünden tek dokunuş</h2>
+        <h2 lang="en">3. Optional: one tap from the Share menu</h2>
+        <p class="muted" lang="tr">Ücretsiz <b>HTTP Shortcuts</b> uygulamasıyla (geliştirici: Waboodoo). Bu adımlar uygulamanın kaynak kodu ve belgelerine göre yazıldı, bir cihazda denenmedi; menü adları sürüme göre farklı olabilir.</p>
+        <p class="muted" lang="en">Uses the free <b>HTTP Shortcuts</b> app (developer: Waboodoo). These steps were written from the app's source code and documentation and have not been tried on a device; menu names may differ between versions.</p>
+        <code class="address" data-endpoint="/download"></code>
+        <p><button type="button" data-copy><span lang="tr">Adresi kopyala</span><span lang="en">Copy address</span></button></p>
+        <ol>
+          <li lang="tr"><b>Global Variables</b> bölümünde <b>Static Variable</b> türünde <code>link</code> adlı bir değişken oluşturun.</li>
+          <li lang="en">In <b>Global Variables</b>, create a <b>Static Variable</b> named <code>link</code>.</li>
+          <li lang="tr">Değişkende <b>Allow Receiving Value from Share Dialog</b> ve <b>JSON encode</b> seçeneklerini açın.</li>
+          <li lang="en">Turn on <b>Allow Receiving Value from Share Dialog</b> and <b>JSON encode</b> for the variable.</li>
+          <li lang="tr">Yeni bir kısayol oluşturun, adını <code>StashNode</code> yapın. <b>Method</b>: <code>POST</code>, <b>URL</b>: yukarıdaki adres.</li>
+          <li lang="en">Create a new shortcut named <code>StashNode</code>. <b>Method</b>: <code>POST</code>, <b>URL</b>: the address above.</li>
+          <li lang="tr"><b>Request Body / Parameters</b>: <b>Request Body Type</b> = <b>Custom Text</b>, <b>Content-Type</b> = <code>application/json</code>.</li>
+          <li lang="en"><b>Request Body / Parameters</b>: <b>Request Body Type</b> = <b>Custom Text</b>, <b>Content-Type</b> = <code>application/json</code>.</li>
+          <li lang="tr">Gövdeye <code>{"url":""}</code> yazın, imleci boş tırnakların arasına koyup <b>{ }</b> düğmesiyle <code>link</code> değişkenini ekleyin.</li>
+          <li lang="en">Type <code>{"url":""}</code> as the body, put the cursor between the empty quotes and insert the <code>link</code> variable with the <b>{ }</b> button.</li>
+          <li lang="tr">Sunucuda <code>API_KEY</code> tanımlıysa <code>X-API-Key</code> başlığını ekleyin.</li>
+          <li lang="en">If the server has an <code>API_KEY</code>, add the <code>X-API-Key</code> header.</li>
+          <li lang="tr">Hep depo diskine insin isterseniz gövdeyi <code>{"url":"","folder":"Depo"}</code> yapın.</li>
+          <li lang="en">To always download to the storage disk, make the body <code>{"url":"","folder":"Depo"}</code>.</li>
+          <li lang="tr"><b>Response Handling</b>: <b>Display Type</b> = <b>Toast Popup</b>, <b>On Success</b> = <b>Show a custom message</b>, mesaj: <code>StashNode'a gönderildi</code>.</li>
+          <li lang="en"><b>Response Handling</b>: <b>Display Type</b> = <b>Toast Popup</b>, <b>On Success</b> = <b>Show a custom message</b>, message: <code>Sent to StashNode</code>.</li>
+          <li lang="tr">Kullanım: Instagram'da <b>Paylaş → HTTP Shortcuts → StashNode</b>. Sonucu bu sayfadaki <b>Son indirmeler</b> listesinden görün.</li>
+          <li lang="en">Usage: in Instagram, <b>Share → HTTP Shortcuts → StashNode</b>. See the result in the <b>Recent downloads</b> list on this page.</li>
+          <li lang="tr">Sunucunun adresi veya portu değişirse hem buradaki kısayolun URL'sini güncelleyin hem de ana ekran simgesini silip yeniden ekleyin.</li>
+          <li lang="en">If the server's address or port changes, update the URL of this shortcut and also delete and re-add the home screen icon.</li>
+        </ol>
+      </section>
+    </div>
+
+    <nav>
+      <a href="/health"><span lang="tr">Durum</span><span lang="en">Status</span> (/health)</a>
+      <a href="/docs">API (/docs)</a>
+    </nav>
+    <p class="muted" style="text-align: center">StashNode v{{VERSION}} (build {{BUILD}})</p>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const TEXTS = {
+      tr: {
+        queued: "Sırada", downloading: "İndiriliyor", paused: "Duraklatıldı", completed: "İndirildi", failed: "Başarısız",
+        placeholder: "Bağlantıyı buraya yapıştırın", loading: "Yükleniyor...", none: "Henüz indirme yok.",
+        copied: "Kopyalandı", selected: "Seçildi, elle kopyalayın", retry: "Tekrar dene",
+        badKey: "API anahtarı eksik veya yanlış.", serverError: "Sunucu hatası", unreachable: "Sunucuya ulaşılamadı.",
+        unknown: "Bilinmeyen hata", done: "İndirildi: ", notDone: "İndirilemedi: ",
+        pasteFirst: "Önce bir bağlantı yapıştırın.", sending: "Gönderiliyor...",
+      },
+      en: {
+        queued: "Queued", downloading: "Downloading", paused: "Paused", completed: "Downloaded", failed: "Failed",
+        placeholder: "Paste the link here", loading: "Loading...", none: "No downloads yet.",
+        copied: "Copied", selected: "Selected, copy it by hand", retry: "Retry",
+        badKey: "The API key is missing or wrong.", serverError: "Server error", unreachable: "Cannot reach the server.",
+        unknown: "Unknown error", done: "Downloaded: ", notDone: "Download failed: ",
+        pasteFirst: "Paste a link first.", sending: "Sending...",
+      },
+    };
+    let lang = "tr";
+    const t = (key) => TEXTS[lang][key];
+    const ACTIVE = ["queued", "downloading", "already_queued"];
+
+    function showTab(name) {
+      const known = ["web", "iphone", "android"].includes(name) ? name : "web";
+      document.querySelectorAll("[data-panel]").forEach((el) => { el.hidden = el.dataset.panel !== known; });
+      document.querySelectorAll("[data-tab]").forEach((el) => { el.setAttribute("aria-selected", String(el.dataset.tab === known)); });
+    }
+    document.querySelectorAll("[data-tab]").forEach((el) => {
+      el.addEventListener("click", () => {
+        history.replaceState(null, "", "#" + el.dataset.tab);
+        showTab(el.dataset.tab);
+      });
+    });
+    window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+    showTab(location.hash.slice(1));
+
+    // Adresler sayfanin acildigi adresten uretilir; port degisirse kendiliginden guncellenir.
+    document.querySelectorAll("[data-endpoint]").forEach((el) => {
+      el.textContent = location.origin + el.dataset.endpoint;
+    });
+    document.querySelectorAll("[data-copy]").forEach((button) => {
+      button.dataset.label = button.innerHTML;
+      button.addEventListener("click", async () => {
+        const target = button.closest("section").querySelector("[data-endpoint]");
+        try {
+          await navigator.clipboard.writeText(target.textContent);
+          button.textContent = t("copied");
+        } catch {
+          window.getSelection().selectAllChildren(target);
+          button.textContent = t("selected");
+        }
+      });
+    });
+
+    function errorText(body, status) {
+      if (status === 401) return t("badKey");
+      if (body && typeof body.detail === "string") return body.detail;
+      if (body && Array.isArray(body.detail)) return body.detail.map((item) => item.msg).join(", ");
+      return t("serverError") + " (" + status + ").";
+    }
+
+    async function api(path, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      const key = $("apikey").value.trim();
+      if (key) headers["X-API-Key"] = key;
+      let response;
+      try {
+        response = await fetch(path, { ...options, headers });
+      } catch {
+        throw new Error(t("unreachable"));
+      }
+      const body = await response.json().catch(() => null);
+      if (!response.ok || body === null) throw new Error(errorText(body, response.status));
+      return body;
+    }
+
+    function say(text, kind) {
+      $("result").textContent = text;
+      $("result").className = kind || "";
+    }
+
+    function fileNames(job) {
+      return (job.file_paths || []).join(", ");
+    }
+
+    function shortError(message) {
+      return (message || t("unknown")).split(" (Detay:")[0];
+    }
+
+    let jobsTimer = null;
+    async function loadJobs() {
+      clearTimeout(jobsTimer);
+      let jobs;
+      try {
+        jobs = await api("/jobs?limit=10");
+      } catch (error) {
+        $("jobs").replaceChildren();
+        $("jobsnote").textContent = error.message;
+        return;
+      }
+      $("jobsnote").textContent = jobs.length ? "" : t("none");
+      $("jobs").replaceChildren(...jobs.map((job) => {
+        const item = document.createElement("li");
+        const title = document.createElement("div");
+        title.textContent = (t(job.status) || job.status) + " · " + job.platform;
+        title.className = job.status === "completed" ? "ok" : job.status === "failed" ? "bad" : "";
+        const detail = document.createElement("div");
+        detail.className = "muted";
+        detail.textContent = job.status === "failed" ? shortError(job.error_message) : fileNames(job) || job.canonical_url;
+        item.append(title, detail);
+        if (job.status === "failed") {
+          const retry = document.createElement("button");
+          retry.type = "button";
+          retry.className = "plain";
+          retry.textContent = t("retry");
+          retry.addEventListener("click", async () => {
+            retry.disabled = true;
+            try {
+              await api("/jobs/" + job.id + "/retry", { method: "POST" });
+            } catch (error) {
+              say(error.message, "bad");
+            }
+            loadJobs();
+          });
+          item.append(retry);
+        }
+        return item;
+      }));
+      if (jobs.some((job) => ACTIVE.includes(job.status))) jobsTimer = setTimeout(loadJobs, 3000);
+    }
+
+    async function loadFolders() {
+      try {
+        const folders = await api("/folders");
+        $("folders").replaceChildren(...folders.map((name) => new Option(name)));
+      } catch {
+        // Klasor onerisi olmadan da indirme yapilabilir.
+      }
+    }
+
+    let watching = 0;
+    async function follow(jobId, ticket) {
+      while (ticket === watching) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const job = await api("/jobs/" + jobId);
+        if (ticket !== watching) return;
+        if (job.status === "completed") return say(t("done") + fileNames(job), "ok");
+        if (job.status === "failed") return say(t("notDone") + shortError(job.error_message), "bad");
+        say((t(job.status) || job.status) + "...");
+      }
+    }
+
+    $("form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const url = $("link").value.trim();
+      if (!url) return say(t("pasteFirst"), "bad");
+      const ticket = ++watching;
+      $("submit").disabled = true;
+      say(t("sending"));
+      try {
+        const data = await api("/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, folder: $("folder").value.trim() || null }),
+        });
+        $("link").value = "";
+        $("submit").disabled = false;
+        say(data.message, data.status === "already_exists" ? "ok" : "");
+        loadJobs();
+        if (ACTIVE.includes(data.status)) {
+          await follow(data.job_id, ticket);
+          loadJobs();
+          loadFolders();
+        }
+      } catch (error) {
+        if (ticket === watching) say(error.message, "bad");
+      } finally {
+        $("submit").disabled = false;
+      }
+    });
+
+    function setLanguage(next) {
+      lang = next === "en" ? "en" : "tr";
+      document.documentElement.lang = lang;
+      document.documentElement.dataset.lang = lang;
+      document.querySelectorAll("[data-set-lang]").forEach((el) => { el.setAttribute("aria-pressed", String(el.dataset.setLang === lang)); });
+      document.querySelectorAll("[data-copy]").forEach((el) => { el.innerHTML = el.dataset.label; });
+      $("link").placeholder = t("placeholder");
+    }
+    document.querySelectorAll("[data-set-lang]").forEach((el) => {
+      el.addEventListener("click", () => {
+        localStorage.setItem("stashnode-lang", el.dataset.setLang);
+        setLanguage(el.dataset.setLang);
+        say("");
+        loadJobs();
+      });
+    });
+    setLanguage(localStorage.getItem("stashnode-lang") || (navigator.language.startsWith("tr") ? "tr" : "en"));
+    $("jobsnote").textContent = t("loading");
+
+    $("refresh").addEventListener("click", loadJobs);
+    $("apikey").addEventListener("change", () => {
+      localStorage.setItem("stashnode-api-key", $("apikey").value.trim());
+      loadJobs();
+      loadFolders();
+    });
+
+    (async () => {
+      try {
+        const health = await api("/health");
+        if (health.auth_enabled) {
+          $("keybox").hidden = false;
+          $("apikey").value = localStorage.getItem("stashnode-api-key") || "";
+        }
+      } catch (error) {
+        say(error.message, "bad");
+      }
+      loadJobs();
+      loadFolders();
+    })();
+  </script>
+</body>
+</html>

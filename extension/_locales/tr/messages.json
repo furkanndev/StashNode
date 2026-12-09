@@ -1,0 +1,89 @@
+{
+  "description": {
+    "message": "StashNode sunucunuz üzerinden videoları ve fotoğrafları bu bilgisayara indirir."
+  },
+  "actionTitle": {
+    "message": "StashNode ayarları"
+  },
+  "menuDownload": {
+    "message": "StashNode ile indir"
+  },
+  "btnDownload": {
+    "message": "İndir"
+  },
+  "btnDownloading": {
+    "message": "İndiriliyor…"
+  },
+  "btnServer": {
+    "message": "Sunucuya…"
+  },
+  "btnSaving": {
+    "message": "Bilgisayara…"
+  },
+  "btnDone": {
+    "message": "İndi"
+  },
+  "btnError": {
+    "message": "Hata"
+  },
+  "btnPause": {
+    "message": "Duraklat"
+  },
+  "btnResume": {
+    "message": "Devam et"
+  },
+  "btnStop": {
+    "message": "Durdur"
+  },
+  "optSites": {
+    "message": "Sitelerde indirme düğmesi"
+  },
+  "optServer": {
+    "message": "Sunucu adresi"
+  },
+  "optKey": {
+    "message": "API anahtarı (sunucuda tanımlıysa)"
+  },
+  "optSave": {
+    "message": "Kaydet"
+  },
+  "optTest": {
+    "message": "Bağlantıyı dene"
+  },
+  "optSaved": {
+    "message": "Kaydedildi."
+  },
+  "optTesting": {
+    "message": "Deneniyor…"
+  },
+  "optOk": {
+    "message": "Bağlantı tamam. Sunucu"
+  },
+  "optBadAddress": {
+    "message": "Adres http:// veya https:// ile başlamalı."
+  },
+  "optNoPermission": {
+    "message": "İzin verilmedi; ayarlar kaydedilmedi."
+  },
+  "errNoSettings": {
+    "message": "Önce sunucu adresini ayarlayın."
+  },
+  "errUnreachable": {
+    "message": "Sunucuya ulaşılamadı. Adresi, VPN'i ve sertifikayı kontrol edin."
+  },
+  "errAuth": {
+    "message": "API anahtarı hatalı."
+  },
+  "errRejected": {
+    "message": "Sunucu bağlantıyı kabul etmedi."
+  },
+  "errFailed": {
+    "message": "İndirme başarısız."
+  },
+  "errTimeout": {
+    "message": "İndirme 30 dakikada bitmedi."
+  },
+  "errDownload": {
+    "message": "Dosya bilgisayara indirilemedi."
+  }
+}

@@ -1,0 +1,36 @@
+services:
+  stashnode:
+    build: .
+    image: stashnode:latest
+    container_name: stashnode
+    restart: unless-stopped
+    labels:
+      org.opencontainers.image.title: "StashNode"
+      org.opencontainers.image.description: "Self-hosted Instagram, X, TikTok, Facebook & YouTube media downloader"
+      net.unraid.docker.icon: "/icon.png"
+      com.nextloom.icon: "/stashnode.png"
+    ports:
+      - "${PORT:-8484}:8484"
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Istanbul}
+      - API_KEY=${API_KEY:-}
+      - DOWNLOAD_DELAY_SECONDS=${DOWNLOAD_DELAY_SECONDS:-2.0}
+      - MAX_VIDEO_HEIGHT=${MAX_VIDEO_HEIGHT:-0}
+      - TRANSCODE_IF_NEEDED=${TRANSCODE_IF_NEEDED:-true}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    volumes:
+      - ${DOWNLOADS_HOST_DIR:-./downloads}:/app/downloads
+      # Baska disklere indirme (README: "Başka disklere indirme"):
+      # - /depo/StashNode:/app/depo
+      # - /mnt/nextloom:/app/diskler:rslave
+      - ./config:/app/config
+      - ./data:/app/data
+    mem_limit: 5g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8484/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s

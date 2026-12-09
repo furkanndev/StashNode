@@ -1,0 +1,89 @@
+{
+  "description": {
+    "message": "Download videos and photos to this computer through your StashNode server."
+  },
+  "actionTitle": {
+    "message": "StashNode settings"
+  },
+  "menuDownload": {
+    "message": "Download with StashNode"
+  },
+  "btnDownload": {
+    "message": "Download"
+  },
+  "btnDownloading": {
+    "message": "Downloading…"
+  },
+  "btnServer": {
+    "message": "To server…"
+  },
+  "btnSaving": {
+    "message": "Saving…"
+  },
+  "btnDone": {
+    "message": "Done"
+  },
+  "btnError": {
+    "message": "Error"
+  },
+  "btnPause": {
+    "message": "Pause"
+  },
+  "btnResume": {
+    "message": "Resume"
+  },
+  "btnStop": {
+    "message": "Stop"
+  },
+  "optSites": {
+    "message": "Download button on sites"
+  },
+  "optServer": {
+    "message": "Server address"
+  },
+  "optKey": {
+    "message": "API key (if set on the server)"
+  },
+  "optSave": {
+    "message": "Save"
+  },
+  "optTest": {
+    "message": "Test connection"
+  },
+  "optSaved": {
+    "message": "Saved."
+  },
+  "optTesting": {
+    "message": "Testing…"
+  },
+  "optOk": {
+    "message": "Connected. Server"
+  },
+  "optBadAddress": {
+    "message": "The address must start with http:// or https://."
+  },
+  "optNoPermission": {
+    "message": "Permission denied; settings were not saved."
+  },
+  "errNoSettings": {
+    "message": "Set the server address first."
+  },
+  "errUnreachable": {
+    "message": "Could not reach the server. Check the address, VPN and certificate."
+  },
+  "errAuth": {
+    "message": "Wrong API key."
+  },
+  "errRejected": {
+    "message": "The server rejected the link."
+  },
+  "errFailed": {
+    "message": "Download failed."
+  },
+  "errTimeout": {
+    "message": "The download did not finish within 30 minutes."
+  },
+  "errDownload": {
+    "message": "The file could not be saved to this computer."
+  }
+}

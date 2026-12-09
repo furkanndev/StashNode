@@ -1,0 +1,67 @@
+.stashnode-button, .stashnode-stop {
+  position: fixed;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+}
+.stashnode-button {
+  width: 44px;
+  height: 44px;
+  background: #d1a03e;
+  color: #0d0d0d;
+  font: 600 11px/1 system-ui, sans-serif;
+}
+.stashnode-stop { width: 24px; height: 24px; background: rgb(13 13 13 / 80%); color: #fff; }
+.stashnode-button[hidden], .stashnode-stop[hidden] { display: none; }
+
+/* Children never take the click, so the page's handlers only ever see the two buttons. */
+.stashnode-button > *, .stashnode-stop > * { grid-area: 1 / 1; pointer-events: none; }
+.stashnode-button svg, .stashnode-stop svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stashnode-stop svg { width: 14px; height: 14px; }
+.stashnode-button svg { display: none; }
+.stashnode-button .stashnode-icon-play { fill: currentColor; }
+
+/* Which icon: download while idle or without a percent, pause under the pointer, play when paused. */
+.stashnode-button[data-state=""] .stashnode-icon-download,
+.stashnode-button[data-state="downloading"][data-busy="1"]:not(:hover) .stashnode-icon-download,
+.stashnode-button[data-state="downloading"]:hover .stashnode-icon-pause,
+.stashnode-button[data-state="paused"] .stashnode-icon-play { display: block; }
+.stashnode-button[data-state="downloading"]:hover span,
+.stashnode-button[data-state="paused"] span { display: none; }
+
+.stashnode-button[data-state="downloading"], .stashnode-button[data-state="paused"] {
+  background: rgb(13 13 13 / 80%);
+  color: #fff;
+}
+.stashnode-button[data-state="done"] { background: #3fa45b; color: #fff; font-size: 18px; }
+.stashnode-button[data-state="error"] { background: #c0392b; color: #fff; font-size: 18px; }
+
+/* The ring takes its colour from how far it has come. */
+.stashnode-button[data-state="downloading"]::before, .stashnode-button[data-state="paused"]::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: conic-gradient(var(--stashnode-ring, #d1a03e) var(--stashnode-progress), rgb(255 255 255 / 22%) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
+/* No percentage to show (queued, reading the page, merging): a quarter ring that turns. */
+.stashnode-button[data-busy="1"]::before {
+  background: conic-gradient(#d1a03e 25%, rgb(255 255 255 / 22%) 0) !important;
+}
+.stashnode-button[data-state="downloading"][data-busy="1"]::before { animation: stashnode-turn 0.9s linear infinite; }
+@keyframes stashnode-turn { to { transform: rotate(1turn); } }

@@ -1,0 +1,46 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "../../extension");
+const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
+const json = (name) => JSON.parse(read(name));
+
+test("every file the manifest and pages name exists", () => {
+  const manifest = json("manifest.json");
+  const named = [
+    manifest.background.service_worker,
+    manifest.options_ui.page,
+    ...Object.values(manifest.icons),
+    ...manifest.content_scripts.flatMap((s) => [...s.js, ...(s.css || [])]),
+    ...[...read("options.html").matchAll(/src="([^"]+)"/g)].map((m) => m[1]),
+    ...[...read("background.js").matchAll(/"(lib\/[^"]+\.js)"/g)].map((m) => m[1]),
+  ];
+  for (const file of named) assert.ok(fs.existsSync(path.join(root, file)), file);
+});
+
+test("both languages define every message the code asks for", () => {
+  const tr = Object.keys(json("_locales/tr/messages.json")).sort();
+  assert.deepEqual(Object.keys(json("_locales/en/messages.json")).sort(), tr);
+
+  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js"]
+    .map(read)
+    .join("\n");
+  const used = [
+    ...sources.matchAll(/__MSG_(\w+)__/g),
+    ...sources.matchAll(/(?:getMessage|\bt)\("(\w+)"/g),
+    ...sources.matchAll(/data-i18n="(\w+)"/g),
+    ...sources.matchAll(/"(err[A-Z]\w+)"/g),
+  ].map((m) => m[1]);
+  assert.ok(used.length > 10);
+  for (const key of used) assert.ok(tr.includes(key), key);
+});
+
+// Firefox has no extension service workers: it loads the same files as a background page.
+test("Firefox gets the same background files and an id", () => {
+  const manifest = json("manifest.json");
+  const imported = [...read("background.js").matchAll(/"(lib\/[^"]+\.js)"/g)].map((m) => m[1]);
+  assert.deepEqual(manifest.background.scripts, [...imported, manifest.background.service_worker]);
+  assert.match(manifest.browser_specific_settings.gecko.id, /^[\w.-]+@[\w.-]+$/);
+});

@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "StashNode",
+  "version": "0.7.0",
+  "description": "__MSG_description__",
+  "default_locale": "tr",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "__MSG_actionTitle__" },
+  "permissions": ["storage", "downloads", "notifications", "contextMenus", "alarms", "activeTab"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["lib/api.js", "lib/tracker.js", "background.js"]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "stashnode@stashnode.local",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": { "required": ["browsingActivity"] }
+    }
+  },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["lib/sites.js", "lib/instagram-link.js", "content/button.js", "content/instagram.js"],
+      "css": ["content/button.css"]
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["lib/sites.js", "lib/youtube-link.js", "content/button.js", "content/youtube.js"],
+      "css": ["content/button.css"]
+    },
+    {
+      "matches": ["https://x.com/*"],
+      "js": ["lib/sites.js", "lib/x-link.js", "lib/covered.js", "content/button.js", "content/x.js"],
+      "css": ["content/button.css"]
+    },
+    {
+      "matches": ["https://www.tiktok.com/*"],
+      "js": ["lib/sites.js", "lib/tiktok-link.js", "lib/covered.js", "content/button.js", "content/tiktok.js"],
+      "css": ["content/button.css"]
+    },
+    {
+      "matches": ["https://www.facebook.com/*"],
+      "js": ["lib/sites.js", "lib/facebook-link.js", "lib/covered.js", "content/button.js", "content/facebook.js"],
+      "css": ["content/button.css"]
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>StashNode</title>
+  <style>
+    body { max-width: 480px; margin: 40px auto; padding: 0 16px; background: #0d0d0d; color: #eee; font: 14px/1.5 system-ui, sans-serif; }
+    h1 { color: #d1a03e; }
+    label { display: block; margin: 16px 0 4px; }
+    input { box-sizing: border-box; width: 100%; padding: 8px; background: #171717; color: #eee; border: 1px solid #333; border-radius: 6px; }
+    button { margin: 16px 8px 0 0; padding: 8px 14px; background: #d1a03e; color: #0d0d0d; border: 0; border-radius: 6px; cursor: pointer; }
+    h2 { margin: 32px 0 8px; font-size: 15px; }
+    .sites { background: #171717; border-radius: 12px; padding: 0 14px; }
+    .sites label { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 11px 0; cursor: pointer; }
+    .sites label + label { border-top: 1px solid #2a2a2a; }
+    /* iOS-style switch */
+    .sites input { appearance: none; flex: none; position: relative; width: 51px; height: 31px; margin: 0; padding: 0; border: 0; border-radius: 31px; background: #39393d; cursor: pointer; transition: background 0.25s; }
+    .sites input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 15%), 0 3px 1px rgb(0 0 0 / 6%); transition: transform 0.25s; }
+    .sites input:checked { background: #34c759; }
+    .sites input:checked::after { transform: translateX(20px); }
+    .sites input:focus-visible { outline: 2px solid #d1a03e; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <h1>StashNode</h1>
+  <form id="form">
+    <label for="server" data-i18n="optServer"></label>
+    <input id="server" placeholder="https://192.168.1.100:18203" required>
+    <label for="key" data-i18n="optKey"></label>
+    <input id="key" type="password" autocomplete="off">
+    <button type="submit" data-i18n="optSave"></button>
+    <button type="button" id="test" data-i18n="optTest"></button>
+  </form>
+  <p id="status" role="status"></p>
+  <h2 data-i18n="optSites"></h2>
+  <div class="sites" id="sites"></div>
+  <script src="lib/api.js"></script>
+  <script src="lib/sites.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

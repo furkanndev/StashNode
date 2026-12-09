@@ -1,294 +1,294 @@
 # StashNode
 
-Ev sunucusunda Docker üzerinde çalışan, iOS Kestirmeler (Shortcuts) ile Instagram (Reels, gönderi/carousel, hikaye), X (video/fotoğraf/GIF gönderisi), TikTok (video/fotoğraf), Facebook (video, reel, tek fotoğraf) ve YouTube (tek video ve Shorts, en fazla 1080p) içeriklerini arka planda indirip Samba paylaşımına hazır `.mp4` / `.jpg` / `.gif` olarak kaydeden hafif medya indirici servisi.
+A lightweight media downloader that runs in Docker on a home server. Using iOS Shortcuts, it downloads content in the background from Instagram (Reels, posts/carousels, stories), X (video/photo/GIF posts), TikTok (video/photo), Facebook (video, reel, single photo) and YouTube (single videos and Shorts, up to 1080p) and saves it as ready-to-play `.mp4` / `.jpg` / `.gif` files in a folder you can share over Samba.
 
-## Özellikler
+## Features
 
-* **Tek Container, Düşük Kaynak Tüketimi:** Python (FastAPI + `yt-dlp` + `gallery-dl` + `ffmpeg` + SQLite). Harici veritabanı veya Redis gerektirmez; boşta ~50 MB RAM kullanır.
-* **Anında Yanıt (Asenkron Kuyruk):** `POST /download` isteği URL'yi doğrulayıp kuyruğa alır ve milisaniyeler içinde `202 Accepted` döner; iOS Paylaşım ekranı beklemeden kapanır.
-* **iOS & Samba Oynatma Garantisi:** `H.264 (avc1) + AAC + faststart` uyumlu `.mp4` çıktısı üretir. Kaynak VP9/AV1 ise `ffmpeg` otomatik dönüştürür; zaten uyumluysa CPU harcamadan hızlı kopyalar.
-* **X GIF'leri:** X, GIF'leri sessiz MP4 olarak sunar; StashNode bunları `ffmpeg` ile döngülü `.gif` dosyasına çevirir (dosya MP4'ten çok daha büyük olur, 256 renkle sınırlıdır). Dönüştürme başarısız olursa `.mp4` olarak kaydeder.
-* **Atomik Dosya Yazımı:** İndirmeler önce `data/tmp/` içinde tamamlanır, ardından Samba klasörüne atomik olarak taşınır; iOS'ta yarım dosya görünmez.
-* **Tekrar İndirme Koruması (Deduplication):** Tracking parametrelerini (`?igsh=`, `?s=`, `?t=`, `utm_*`) temizleyip aynı videoyu tekrar indirmez. Dosyayı Samba üzerinden silerseniz yeniden indirmenize izin verir.
-* **Cookie Hot-Reload:** `config/cookies/instagram.txt`, `x.txt` veya `facebook.txt` dosyalarını bıraktığınızda container'ı yeniden başlatmadan otomatik kullanır.
+* **Single container, low resource use:** Python (FastAPI + `yt-dlp` + `gallery-dl` + `ffmpeg` + SQLite). No external database or Redis; about 50 MB of RAM when idle.
+* **Instant response (async queue):** `POST /download` validates the URL, queues it and returns `202 Accepted` within milliseconds, so the iOS share sheet closes without waiting.
+* **iOS & Samba playback guarantee:** Produces `.mp4` files with `H.264 (avc1) + AAC + faststart`. If the source is VP9/AV1, `ffmpeg` converts it automatically; if it is already compatible, it is copied quickly without spending CPU.
+* **X GIFs:** X serves GIFs as silent MP4s; StashNode converts them to looping `.gif` files with `ffmpeg` (the file is much larger than the MP4 and limited to 256 colors). If conversion fails, it saves the `.mp4` instead.
+* **Atomic file writes:** Downloads are finished in `data/tmp/` first and then moved into the shared folder atomically, so iOS never sees a half-written file.
+* **Duplicate protection:** Strips tracking parameters (`?igsh=`, `?s=`, `?t=`, `utm_*`) and does not download the same video twice. If you delete the file over Samba, you can download it again.
+* **Cookie hot-reload:** Drop `config/cookies/instagram.txt`, `x.txt` or `facebook.txt` in place and they are picked up without restarting the container.
 
 ---
 
-## Klasör Yapısı
+## Folder Layout
 
 ```text
 downloads/
   ├── instagram/
-  │   ├── *.mp4 / *.jpg   # Reels ve gönderiler (Samba'ya açılacak klasör)
-  │   └── stories/        # Instagram hikayeleri ve öne çıkanlar
-  ├── x/                  # X video, fotoğraf ve GIF'leri
-  ├── tiktok/             # TikTok video ve fotoğrafları
-  └── facebook/           # Facebook video, reel ve fotoğrafları
+  │   ├── *.mp4 / *.jpg   # Reels and posts (the folder to expose over Samba)
+  │   └── stories/        # Instagram stories and highlights
+  ├── x/                  # X videos, photos and GIFs
+  ├── tiktok/             # TikTok videos and photos
+  └── facebook/           # Facebook videos, reels and photos
 config/
-  └── cookies/            # İsteğe bağlı instagram.txt, x.txt, tiktok.txt ve facebook.txt (hikayeler için instagram.txt gerekir)
-data/                     # SQLite iş geçmişi ve geçici çalışma alanı
+  └── cookies/            # Optional instagram.txt, x.txt, tiktok.txt and facebook.txt (stories require instagram.txt)
+data/                     # SQLite job history and temporary work area
 ```
 
 ---
 
-## Kurulum (Ev Sunucusu / Docker)
+## Setup (Home Server / Docker)
 
-1. Ortam dosyasını oluşturun:
+1. Create the environment file:
    ```bash
    cp .env.example .env
    ```
 
-2. Samba paylaşımınızdaki kullanıcı ile dosya izinlerinin eşleşmesi için sunucuda `id` komutunu çalıştırıp `PUID` ve `PGID` değerlerini `.env` dosyasına yazın (varsayılan `1000:1000`). İsterseniz `API_KEY` belirleyin.
+2. So that file permissions match your Samba user, run `id` on the server and write the `PUID` and `PGID` values into `.env` (default `1000:1000`). Optionally set an `API_KEY`.
 
-3. Container'ı derleyip başlatın:
+3. Build and start the container:
    ```bash
    docker compose up -d --build
    ```
 
-4. Sağlıklı çalıştığını doğrulayın:
+4. Check that it is healthy:
    ```bash
    curl http://localhost:8484/health
    ```
 
 ---
 
-## Başka disklere indirme (Depo ve harici disk)
+## Downloading to Other Disks (Depot and External Disks)
 
-Başka bir diske indirmek için o diski container'a `/app/depo` veya `/app/diskler` olarak bağlayın, sonra istekte `folder` alanıyla seçin. Bu yollar indirme klasörünün dışındadır, böylece ana diskte boş `Depo` ve `Diskler` klasörleri oluşmaz:
+To download to another disk, mount that disk into the container as `/app/depo` or `/app/diskler`, then choose it with the `folder` field in the request. These paths sit outside the downloads folder, so empty `Depo` and `Diskler` folders are not created on the main disk:
 
-| `folder` | Nereye iner |
+| `folder` | Where it goes |
 | :--- | :--- |
-| boş | Ana disk (`instagram/`, `x/`, `tiktok/`, `facebook/`) |
-| `Depo` | `/depo/StashNode/` altında `instagram/`, `instagram/stories/`, `x/`, `tiktok/`, `facebook/` (Samba: **Depo → StashNode**) |
-| `Diskler/<DiskAdi>` | `/mnt/nextloom/<DiskAdi>/` altında aynı yapı |
-| `Depo/videolar` (alt klasör) | Platforma ayrılmadan doğrudan `/depo/StashNode/videolar` |
+| empty | Main disk (`instagram/`, `x/`, `tiktok/`, `facebook/`) |
+| `Depo` | Under `/depo/StashNode/`: `instagram/`, `instagram/stories/`, `x/`, `tiktok/`, `facebook/` (Samba: **Depo → StashNode**) |
+| `Diskler/<DiskName>` | Same structure under `/mnt/nextloom/<DiskName>/` |
+| `Depo/videos` (subfolder) | Directly into `/depo/StashNode/videos`, without per-platform folders |
 
-### Sunucu tarafı (bir kez)
+### Server side (once)
 
-1. Depo klasörünü, container'ın kullanacağı kullanıcıyla (`sudo` olmadan) oluşturun. Docker kendisi oluşturursa sahibi `root` olur ve yazılamaz:
+1. Create the depot folder as the user the container will use (without `sudo`). If Docker creates it, it will be owned by `root` and not writable:
    ```bash
    mkdir -p /depo/StashNode
    ```
-2. `docker-compose.yml` içindeki `volumes` listesine ekleyin (NextLoom kurulumunda dosya `~/nextloom/services/apps/stashnode/docker-compose.yml`):
+2. Add these to the `volumes` list in `docker-compose.yml` (in a NextLoom install the file is `~/nextloom/services/apps/stashnode/docker-compose.yml`):
    ```yaml
          - /depo/StashNode:/app/depo
          - /mnt/nextloom:/app/diskler:rslave
    ```
-   `rslave`, sonradan takılan diskin container yeniden başlatılmadan görünmesini sağlar.
-3. Yeniden oluşturun:
+   `rslave` makes a disk that is plugged in later visible without restarting the container.
+3. Recreate the container:
    ```bash
    cd ~/nextloom/services/apps/stashnode && docker compose -p hlapp-stashnode up -d
    ```
 
-> Eski satırları (`/app/downloads/Depo`, `/app/downloads/Diskler`) kullanıyorsanız yenileriyle değiştirip container'ı yeniden oluşturun, sonra ana indirme klasöründe kalan **boş** `Depo` ve `Diskler` klasörlerini `rmdir` ile silin.
+> If you use the old lines (`/app/downloads/Depo`, `/app/downloads/Diskler`), replace them with the new ones and recreate the container, then remove the **empty** `Depo` and `Diskler` folders left in the main downloads folder with `rmdir`.
 
-> NextLoom panelinden StashNode'u **yeniden kurarsanız** bu dosya baştan yazılır; iki satırı tekrar ekleyin.
+> If you **reinstall** StashNode from the NextLoom panel, this file is rewritten from scratch; add the two lines again.
 
-### Harici disk
+### External disk
 
-Diski sunucuya takıp NextLoom panelinin disk ekranından ekleyin; panel onu `/mnt/nextloom/<DiskAdi>` altına bağlar. Çıkarmadan önce panelden kaldırın. `ext4` diskte yazma izni yoksa diski eklerken panelin sahiplik seçeneğini açın.
+Plug the disk into the server and add it from the NextLoom panel's disk screen; the panel mounts it under `/mnt/nextloom/<DiskName>`. Remove it in the panel before unplugging. If an `ext4` disk is not writable, turn on the panel's ownership option when adding the disk.
 
-Klasör adlarında Türkçe harfler ve boşluklar sadeleştirilir, baştaki ve sondaki `_ - .` silinir; diske ad verirken yalnızca İngilizce harf ve rakam kullanın.
+In folder names, Turkish letters and spaces are simplified and leading/trailing `_ - .` are stripped; use only English letters and digits when naming a disk.
 
 ---
 
-## Web Arayüzü (PC ve her tarayıcı)
+## Web Interface (PC and any browser)
 
-StashNode adresini tarayıcıda açın. **İndir** sekmesine bağlantıyı yapıştırın, isterseniz klasör yazın. Sayfa sonucu takip eder, son indirmeleri listeler ve başarısız olanlar için **Tekrar dene** düğmesi sunar. Dosyalar tarayıcıyı kullandığınız cihaza değil, sunucudaki indirme klasörüne kaydedilir. `API_KEY` tanımlıysa sayfa anahtarı sorar.
+Open the StashNode address in a browser. Paste the link on the **Download** tab and optionally type a folder. The page tracks the result, lists recent downloads and offers a **Retry** button for failed ones. Files are saved to the download folder on the server, not to the device you are browsing from. If `API_KEY` is set, the page asks for the key.
 
-**Adres veya port değişirse:** Sayfadaki adresler sayfayı açtığınız adresten üretildiği için kendiliğinden güncellenir. Telefondaki kestirmeler, yer imleri ve bu dosyadaki örnekler güncellenmez; elle değiştirin.
+**If the address or port changes:** Addresses on the page are generated from the address you opened it with, so they update by themselves. Shortcuts on your phone, bookmarks and the examples in this file do not; change them by hand.
 
 ---
 
 ## Android
 
-1. Adres `https` ise sunucunun kök sertifikasını **CA sertifikası** olarak yükleyin.
-2. En kolay yol: web arayüzünü Chrome'da açıp **⋮ → Ana ekrana ekle** deyin, kopyaladığınız bağlantıyı yapıştırın.
-3. Paylaş menüsünden tek dokunuş için **HTTP Shortcuts** uygulaması kullanılabilir; adımlar ana sayfadaki **Android** sekmesindedir (henüz bir cihazda denenmedi).
+1. If the address is `https`, install the server's root certificate as a **CA certificate**.
+2. The easiest way: open the web interface in Chrome, choose **⋮ → Add to Home screen**, and paste the link you copied.
+3. For one-tap sharing from the share menu you can use the **HTTP Shortcuts** app; the steps are in the **Android** tab on the home page (not yet tested on a device).
 
 ---
 
-## Tarayıcı Eklentisi (Brave / Chrome / Firefox)
+## Browser Extension (Brave / Chrome / Firefox)
 
-Instagram, YouTube, X, TikTok ve Facebook'ta videonun veya fotoğrafın üstüne gelince indirme düğmesi çıkar; dosya bu bilgisayarın `İndirilenler/StashNode/` klasörüne iner. İndirmeyi sunucu yapar; dosya bilgisayara tamamen inince sunucudaki kopya silinir. Sunucuda önceden olan (Kestirme veya web sayfasıyla indirilmiş) dosyalara dokunulmaz. İndirme yarıda kalır veya hata verirse kopya sunucuda durur. Ayar sayfasındaki anahtarlarla düğme her site için ayrı ayrı kapatılabilir.
+On Instagram, YouTube, X, TikTok and Facebook, a download button appears when you hover over a video or photo; the file is saved to this computer's `Downloads/StashNode/` folder. The server does the downloading; once the file has fully arrived on the computer, the server's copy is deleted. Files that were already on the server (downloaded via the Shortcut or the web page) are left alone. If a download is interrupted or fails, the copy stays on the server. The switches on the settings page let you turn the button off for each site separately.
 
 **Brave / Chrome**
 
-1. `brave://extensions` (Chrome'da `chrome://extensions`) sayfasını açın, **Geliştirici modu**nu açın.
-2. **Paketlenmemiş öğe yükle** → bu depodaki `extension` klasörünü seçin.
-3. Eklentinin **Ayrıntılar → Uzantı seçenekleri** sayfasına sunucu adresini (ve varsa API anahtarını) yazıp **Bağlantıyı dene** deyin. Kendinden imzalı sertifikada kök sertifika Windows'a yüklenmiş olmalıdır.
-4. Açık olan site sekmelerini yenileyin.
+1. Open `brave://extensions` (`chrome://extensions` in Chrome) and turn on **Developer mode**.
+2. Choose **Load unpacked** and select the `extension` folder in this repository.
+3. On the extension's **Details → Extension options** page, enter the server address (and the API key if you have one) and press **Test connection**. With a self-signed certificate, the root certificate must be installed in Windows.
+4. Refresh any open site tabs.
 
-**Firefox (128 ve üzeri)**
+**Firefox (128 and later)**
 
-1. `about:debugging#/runtime/this-firefox` → **Geçici Eklenti Yükle** → `extension/manifest.json` dosyasını seçin.
-2. `about:addons` → StashNode → **Tercihler** sayfasında sunucu adresini yazın.
-3. Geçici eklenti Firefox kapanınca silinir. Kalıcı kurulum için eklentiyi Mozilla hesabınızla "listelenmeyen" olarak imzalatmanız gerekir ([addons.mozilla.org](https://addons.mozilla.org/developers/)).
+1. Go to `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on** → select `extension/manifest.json`.
+2. On `about:addons` → StashNode → **Preferences**, enter the server address.
+3. A temporary add-on is removed when Firefox closes. For a permanent install you need to have the extension signed as "unlisted" with your Mozilla account ([addons.mozilla.org](https://addons.mozilla.org/developers/)).
 
-Facebook ve TikTok'ta bağlantısı sayfada bulunamayan gönderide düğme çıkmaz; gönderiyi kendi sayfasında açın. Giriş isteyen içerikler için sunucuda ilgili `config/cookies/` dosyası gerekir (`instagram.txt`, `x.txt`, `tiktok.txt`, `facebook.txt`, `youtube.txt`).
+On Facebook and TikTok, no button appears for a post whose link cannot be found on the page; open the post on its own page. Content that requires login needs the matching file under `config/cookies/` on the server (`instagram.txt`, `x.txt`, `tiktok.txt`, `facebook.txt`, `youtube.txt`).
 
-Düğme çıkmayan yerde gönderi bağlantısına sağ tıklayıp **StashNode ile indir** deyin; araç çubuğu ikonu ayar sayfasını açar. Kaydırmalı gönderide düğme yalnızca ekrandaki fotoğrafı veya videoyu indirir; gönderinin tamamı için gönderinin tarih bağlantısına sağ tıklayın. Ekrandaki dosya belirlenemezse tamamı iner. Hikayeler ve gizli hesaplar için tarayıcıdaki oturumunuz kullanılmaz; sunucuda `config/cookies/instagram.txt` gerekir.
+Where no button appears, right-click the post link and choose **Download with StashNode**; the toolbar icon opens the settings page. On a swipeable post, the button downloads only the photo or video currently on screen; to get the whole post, right-click the post's date link. If the item on screen cannot be determined, everything is downloaded. Stories and private accounts do not use your browser session; they need `config/cookies/instagram.txt` on the server.
 
 ---
 
-## iOS Kestirme (Shortcuts) Kurulumu — Adım Adım Detaylı Rehber
+## iOS Shortcut Setup — Detailed Step-by-Step Guide
 
-> Kısa rehber (iPhone, Android, PC) ve kopyalanabilir sunucu adresi, StashNode ana sayfasında (`GET /`) da bulunur.
+> A short guide (iPhone, Android, PC) and a copyable server address are also on the StashNode home page (`GET /`).
 
-### Önce: Hangi adres ve port?
+### First: which address and port?
 
-| Kurulum şekli | Telefonda kullanılacak adres |
+| Setup | Address to use on the phone |
 | :--- | :--- |
-| Doğrudan `docker compose` (bu depodaki dosya) | `http://<SUNUCU_IP>:8484` (`PORT` ile değiştirilebilir) |
-| Panel veya ters vekil (ör. NextLoom + Caddy) arkasında | Panelin verdiği HTTPS adresi ve portu, ör. `https://<SUNUCU_IP>:18203` |
+| Plain `docker compose` (the file in this repository) | `http://<SERVER_IP>:8484` (can be changed with `PORT`) |
+| Behind a panel or reverse proxy (e.g. NextLoom + Caddy) | The HTTPS address and port the panel gives you, e.g. `https://<SERVER_IP>:18203` |
 
-Panel kurulumunda `docker ps` çıktısındaki `127.0.0.1:...->8484` portu yalnızca sunucunun içinden erişilebilir; telefonda onu kullanmayın. Aşağıdaki örneklerde kendi adresinizi yazın.
+In a panel setup, the `127.0.0.1:...->8484` port shown by `docker ps` is reachable only from inside the server; do not use it on the phone. Use your own address in the examples below.
 
-**HTTPS sertifikası:** Sunucu kendi imzaladığı bir sertifika kullanıyorsa, önce kök sertifikayı iPhone'a yükleyin (**Ayarlar → Genel → VPN ve Aygıt Yönetimi**), sonra **Ayarlar → Genel → Hakkında → Sertifika Güven Ayarları** bölümünde güvenin. NextLoom panelinde sertifika **Cihaza sertifika kur (Android / iPhone)** kartından indirilir. Bu yapılmazsa kestirme SSL hatası verir.
+**HTTPS certificate:** If the server uses a self-signed certificate, first install the root certificate on the iPhone (**Settings → General → VPN & Device Management**), then trust it under **Settings → General → About → Certificate Trust Settings**. In the NextLoom panel the certificate is downloaded from the **Install certificate on device (Android / iPhone)** card. Without this, the shortcut fails with an SSL error.
 
-Aşağıdaki adımlar **iPhone Shortcuts (Kestirmeler)** uygulamasının **İngilizce** arayüzüne göre, sıfırdan ve en ince ayrıntısına kadar anlatılmıştır.
+The steps below follow the **English** interface of the iPhone **Shortcuts** app and are explained from scratch in full detail.
 
-**Eylem sırası** (iPhone ekran görüntüleri; disk seçmeli kestirmeden menü bölümü çıkarılarak hazırlandı)**:**
+**Action order** (iPhone screenshots; prepared from the menu-based shortcut with the menu section removed)**:**
 
-<img src="app/assets/guide/kestirme-normal.png" alt="Normal kestirme eylem sırası" width="360">
+<img src="app/assets/guide/kestirme-normal-en.png" alt="Action order of the basic shortcut" width="360">
 
-### Aşama 1: Kestirmeyi Oluştur ve Paylaşım Menüsünü Aç
+### Stage 1: Create the shortcut and enable the share sheet
 
-1. iPhone'da **Shortcuts** uygulamasını açın.
-2. Sağ üst köşedeki **`+`** (Artı) butonuna dokunun.
-3. Ekranın en üstünde yazan **"New Shortcut"** adına dokunun → **Rename** seçin → adını **`StashNode`** yapın ve **Done** deyin.
-4. Ekranın altındaki (veya üstündeki) **`ⓘ`** (Bilgi / Info) simgesine dokunun.
-5. **Show in Share Sheet** (Paylaşım Sayfasında Göster) anahtarını **açık (yeşil)** konuma getirin.
-6. Hemen altında beliren **Receive** (Alınacak Türler) satırına dokunun:
-   - Yalnızca **URLs** ve **Text** açık kalsın, diğerlerini kapatabilirsiniz.
-   - Sağ üstten **Done** diyerek çıkın.
+1. Open the **Shortcuts** app on your iPhone.
+2. Tap the **`+`** (plus) button at the top right.
+3. Tap the name **"New Shortcut"** at the top → choose **Rename** → name it **`StashNode`** and tap **Done**.
+4. Tap the **`ⓘ`** (Info) icon at the bottom (or top) of the screen.
+5. Turn **Show in Share Sheet** **on (green)**.
+6. Tap the **Receive** row that appears right below it:
+   - Leave only **URLs** and **Text** on; you can turn the rest off.
+   - Tap **Done** at the top right to leave.
 
-### Aşama 2: Linki Hem Paylaşımdan Hem Panodan Alacak Yapıyı Kur
+### Stage 2: Take the link from both the share sheet and the clipboard
 
-Bu yapı sayesinde kestirme **iki şekilde de** çalışır:
-- Instagram / X / Facebook uygulamasında **Paylaş → StashNode** dediğinizde linki doğrudan alır.
-- TikTok'u Safari'den kullanıyorsanız **Paylaş → Bağlantıyı Kopyala** dedikten sonra ana ekrandaki StashNode ikonuna bastığınızda linki **panodan (Clipboard)** alır.
+With this structure the shortcut works **both ways**:
+- In Instagram / X / Facebook, **Share → StashNode** takes the link directly.
+- If you use TikTok from Safari, after **Share → Copy Link** tap the StashNode icon on the home screen and it takes the link from the **clipboard**.
 
-1. Alttaki arama kutusuna (**Search Actions**) dokunun, **`If`** yazın ve çıkan **If** eylemine dokunarak ekleyin.
-2. Eklenen **If** satırındaki gri **`Input`** (veya `Condition`) alanına dokunun:
-   - Açılan listeden **`Shortcut Input`** seçin.
-   - Yanındaki koşula dokunun ve **`does not have any value`** seçin.
-   - *(Anlamı: "Eğer paylaşım menüsünden link gelmediyse, yani kestirmeyi ana ekrandan doğrudan açtıysam...")*
-3. Şimdi **`If`** ile **`Otherwise`** arasına bir eylem ekleyeceğiz:
-   - Arama kutusuna **`Get Clipboard`** yazıp ekleyin.
-   - Eklenen **Get Clipboard** kutucuğunu parmağınızla basılı tutup sürükleyerek **`If`** satırının hemen altına (yani `If` ile `Otherwise` arasına) bırakın.
-4. Şimdi **`Otherwise`** ile **`End If`** arasına bir eylem ekleyeceğiz:
-   - Arama kutusuna **`Text`** yazıp ekleyin.
-   - Eklenen **Text** kutucuğunu sürükleyip **`Otherwise`** ile **`End If`** arasına bırakın.
-   - **Text** kutusunun içine dokunun → klavyenin üstündeki değişken çubuğundan **`Shortcut Input`** seçin → **Done** deyin.
+1. Tap the search box at the bottom (**Search Actions**), type **`If`** and tap the **If** action to add it.
+2. Tap the grey **`Input`** (or `Condition`) field in the added **If** row:
+   - Choose **`Shortcut Input`** from the list.
+   - Tap the condition next to it and choose **`does not have any value`**.
+   - *(Meaning: "If no link came from the share sheet, i.e. I opened the shortcut directly from the home screen...")*
+3. Now add an action between **`If`** and **`Otherwise`**:
+   - Type **`Get Clipboard`** in the search box and add it.
+   - Press and hold the **Get Clipboard** block and drag it right under the **`If`** row (between `If` and `Otherwise`).
+4. Now add an action between **`Otherwise`** and **`End If`**:
+   - Type **`Text`** in the search box and add it.
+   - Drag the **Text** block between **`Otherwise`** and **`End If`**.
+   - Tap inside the **Text** block → choose **`Shortcut Input`** from the variable bar above the keyboard → tap **Done**.
 
-### Aşama 3: Sunucuya İstek Gönder (`Get Contents of URL`)
+### Stage 3: Send the request to the server (`Get Contents of URL`)
 
-1. Arama kutusuna **`Get Contents of URL`** yazın ve ekleyin (**`End If`** satırının altında olduğundan emin olun).
-2. Eklenen kutudaki **`URL`** yazan mavi alana dokunun ve sunucu adresinizi yazın (sonunda **`?wait=true`** olmasına dikkat edin):
+1. Type **`Get Contents of URL`** in the search box and add it (make sure it is below the **`End If`** row).
+2. Tap the blue **`URL`** field in the added block and type your server address (make sure it ends with **`?wait=true`**):
    ```text
-   <SUNUCU_ADRESI>/download?wait=true
+   <SERVER_ADDRESS>/download?wait=true
    ```
-   `<SUNUCU_ADRESI>` yukarıdaki tablodaki adrestir, `http://` veya `https://` dahil. *(Örnekler: `http://192.168.1.100:8484`, panel arkasında `https://192.168.1.100:18203`.)*
+   `<SERVER_ADDRESS>` is the address from the table above, including `http://` or `https://`. *(Examples: `http://192.168.1.100:8484`, or behind a panel `https://192.168.1.100:18203`.)*
 
-   > **"Conversion" hatası alırsanız:** sunucudan beklenen yanıt gelmemiştir. `https`/`http` kısmını ve portu kontrol edin.
-3. Aynı kutudaki sağ tarafta bulunan küçük **`⌄`** (aşağı ok) simgesine dokunarak detayları açın:
-   - **Method:** Dokunun ve **`POST`** seçin.
-   - **Headers:** Eğer sunucunuzda `.env` içinde `API_KEY` tanımladıysanız açıp `Add new header` deyin (`Key`: `X-API-Key`, `Text`: `<API_KEY_DEGERINIZ>`). `API_KEY` kullanmıyorsanız burayı boş bırakın.
-   - **Request Body:** Dokunun ve **`JSON`** seçin.
-4. **JSON Alanını Ayarlama (En Önemli Kısım):**
-   - **`+ Add new field`** yazısına dokunun → **`Text`** seçin.
-   - Bu size **tek bir satır** açacaktır; bu satırın **sol** ve **sağ** tarafı vardır:
-     - **Sol tarafa** (`Key` yazan yere) dokunun ve küçük harflerle **`url`** yazın.
-     - **Sağ tarafa** (`Text` yazan yere) dokunun → klavyenin üstündeki değişkenlerden **`If Result`** seçin.
-   - **Dikkat:** `Key` ve `Text` iki ayrı satır olmamalıdır! Tek satırda solda `url`, sağda `If Result` görünmelidir.
+   > **If you get a "Conversion" error:** the expected response did not come from the server. Check the `https`/`http` part and the port.
+3. Tap the small **`⌄`** (down arrow) icon on the right of the same block to open the details:
+   - **Method:** tap and choose **`POST`**.
+   - **Headers:** if you set an `API_KEY` in the server's `.env`, open this and tap `Add new header` (`Key`: `X-API-Key`, `Text`: `<YOUR_API_KEY>`). If you do not use an `API_KEY`, leave this empty.
+   - **Request Body:** tap and choose **`JSON`**.
+4. **Setting up the JSON field (the most important part):**
+   - Tap **`+ Add new field`** → choose **`Text`**.
+   - This opens **a single row** with a left and a right side:
+     - Tap the **left side** (where it says `Key`) and type **`url`** in lowercase.
+     - Tap the **right side** (where it says `Text`) → choose **`If Result`** from the variables above the keyboard.
+   - **Note:** `Key` and `Text` must not be two separate rows! You should see `url` on the left and `If Result` on the right in a single row.
 
-*(Hep aynı klasöre indirmek isterseniz: JSON'a `+ Add new field` → `Text` ile ikinci bir satır ekleyip soluna `folder`, sağına örneğin `Depo` yazın. Her seferinde seçmek için aşağıdaki bölüme bakın.)*
+*(If you always want to download to the same folder: add a second row with `+ Add new field` → `Text`, with `folder` on the left and, for example, `Depo` on the right. To choose each time, see the section below.)*
 
-### İsteğe bağlı: İndirirken disk ve klasör seçme
+### Optional: choose a disk and folder when downloading
 
-<img src="app/assets/guide/kestirme-disk-secmeli.png" alt="Disk seçmeli kestirme eylem sırası" width="360">
+<img src="app/assets/guide/kestirme-disk-secmeli-en.png" alt="Action order of the shortcut with a disk menu" width="360">
 
-*(Görsel, iPhone ekran görüntülerinden hazırlandı; görüntüde Prompt boş ve harici disk seçeneği yok. Menü adları iOS sürümüne göre farklı olabilir, harici disk seçeneği cihazda denenmedi. Önce yukarıdaki "Başka disklere indirme" kurulumu yapılmış olmalı.)*
+*(The image was prepared from iPhone screenshots; in it the Prompt is empty and there is no external disk option. Menu names can differ by iOS version, and the external disk option has not been tested on a device. The "Downloading to Other Disks" setup above must be done first.)*
 
-1. **`End If`** ile **`Get Contents of URL`** arasına **`Choose from Menu`** eylemini ekleyin.
-2. **Prompt** alanına `Nereye?` yazın; seçenekleri `Ana disk`, `Depo`, `Harici disk` yapın.
-3. Her seçeneğin altına bir **`Text`** eylemi koyun:
-   - `Ana disk`: boş bırakın.
+1. Add a **`Choose from Menu`** action between **`End If`** and **`Get Contents of URL`**.
+2. In the **Prompt** field type `Where to?`; name the options `Main disk`, `Depo`, `External disk`.
+3. Put a **`Text`** action under each option:
+   - `Main disk`: leave empty.
    - `Depo`: `Depo`
-   - `Harici disk`: `Diskler/<DiskAdi>` (harici disk yoksa bu seçeneği eklemeyin).
-4. **`Get Contents of URL`** içindeki JSON'da **`+ Add new field`** → **`Text`**: sola `folder`, sağa klavyenin üstünden **`Menu Result`** seçin. `url` satırı `If Result` olarak kalır.
+   - `External disk`: `Diskler/<DiskName>` (skip this option if you have no external disk).
+4. In the JSON of **`Get Contents of URL`**, tap **`+ Add new field`** → **`Text`**: `folder` on the left, and on the right choose **`Menu Result`** from above the keyboard. The `url` row stays `If Result`.
 
-Elle yazmak isterseniz menü yerine **`Ask for Input`** kullanıp `folder` alanında **`Provided Input`** seçin.
+If you prefer typing it by hand, use **`Ask for Input`** instead of the menu and choose **`Provided Input`** in the `folder` field.
 
-### Aşama 4: İndirme Sonucunu Ekranda Bildirim Olarak Göster
+### Stage 4: Show the download result as a notification
 
-1. Arama kutusuna **`Get Dictionary Value`** yazıp ekleyin (**`Get Contents of URL`** altında olmalı):
-   - **Get:** `Value` olarak bırakın.
-   - **`Key`** yazan yere dokunun ve küçük harfle **`message`** yazın.
-   - **`Dictionary`** yazan yere dokunun ve **`Contents of URL`** seçin.
-2. Arama kutusuna **`Show Notification`** yazıp ekleyin:
-   - İçindeki metin alanına dokunun ve **`Dictionary Value`** seçin.
-   - *(Not: Eğer üstten düşen bildirim görünmezse iPhone `Settings → Notifications → Shortcuts` ayarını açın. Ya da `Show Notification` yerine **`Show Alert`** eylemini kullanıp içindeki `Show Cancel Button` seçeneğini kapatırsanız sonuç her zaman ekranın ortasında pencere olarak çıkar.)*
+1. Type **`Get Dictionary Value`** in the search box and add it (it must be below **`Get Contents of URL`**):
+   - **Get:** leave as `Value`.
+   - Tap where it says **`Key`** and type **`message`** in lowercase.
+   - Tap where it says **`Dictionary`** and choose **`Contents of URL`**.
+2. Type **`Show Notification`** in the search box and add it:
+   - Tap the text field inside it and choose **`Dictionary Value`**.
+   - *(Note: if the banner notification does not appear, enable `Settings → Notifications → Shortcuts` on the iPhone. Or use the **`Show Alert`** action instead of `Show Notification` and turn off its `Show Cancel Button` option; the result then always appears as a window in the middle of the screen.)*
 
-### Aşama 5: Ana Ekrana Ekleme ve Kullanım
+### Stage 5: Add to the home screen and use it
 
-1. Ekranın altındaki **`ⓘ`** (Bilgi) simgesine dokunun → **Add to Home Screen** seçip ana ekranınıza ekleyin.
-2. **Kullanım:**
-   - **Instagram / X / Facebook:** Gönderide **Paylaş (Share)** → **StashNode** seçin.
-   - **TikTok (Safari'den):** Videonun üzerindeki **Paylaş → Bağlantıyı Kopyala (Copy Link)** butonuna basın → Ana ekrandaki **StashNode** ikonuna dokunun.
-   - Birkaç saniye içinde ekranda `"İndirildi: ..."` veya hata varsa `"İndirilemedi: ..."` bildirimi görünecektir.
+1. Tap the **`ⓘ`** (Info) icon at the bottom → choose **Add to Home Screen** to put it on your home screen.
+2. **Usage:**
+   - **Instagram / X / Facebook:** on a post, choose **Share** → **StashNode**.
+   - **TikTok (from Safari):** tap **Share → Copy Link** on the video → tap the **StashNode** icon on the home screen.
+   - Within a few seconds a notification appears, either `"Downloaded: ..."` or, on error, `"Download failed: ..."`.
 
-> **Ev dışındayken kullanım:** Sunucu internete açık olmadığından mobil verideyken iPhone'da ev ağınıza bağlı **WireGuard** veya **Tailscale** VPN'i açtığınızda aynı kestirme sorunsuz çalışır.
+> **Using it away from home:** The server is not exposed to the internet, so on mobile data turn on a **WireGuard** or **Tailscale** VPN connected to your home network and the same shortcut works without problems.
 
 ---
 
 ## Facebook
 
-Desteklenen bağlantılar: reel, `watch` ve sayfa videoları, video içeren gönderiler, tek fotoğraf ve paylaşım bağlantıları (`/share/...`, `fb.watch`). Hikayeler ve albümün tamamı desteklenmez; fotoğraflı bir gönderide fotoğrafı açıp onun bağlantısını gönderin. Herkese açık olmayan içerikler için `config/cookies/facebook.txt` gerekir.
+Supported links: reels, `watch` and page videos, posts that contain a video, single photos and share links (`/share/...`, `fb.watch`). Stories and whole albums are not supported; for a post with photos, open the photo and send its link. Content that is not public needs `config/cookies/facebook.txt`.
 
 ---
 
-## Cookie Ekleme (Instagram / X / Facebook Hata Verirse)
+## Adding Cookies (If Instagram / X / Facebook Fail)
 
-Instagram anonim sunucu isteklerini engelleyebilir veya X'te yaş sınırlı içerikler oturum isteyebilir.
+Instagram may block anonymous server requests, and age-restricted content on X may require a session.
 
-1. Güvenlik için **ikincil/yan bir hesap** ile tarayıcıda giriş yapıp Netscape formatında `cookies.txt` dışa aktaran bir eklenti (ör. *Get cookies.txt LOCALLY*) ile cookie dosyasını alın.
-2. Dosyayı sunucudaki şu konuma koyun (container restart gerekmez):
+1. For safety, sign in to the site in a browser with a **secondary/throwaway account** and export the cookie file with an extension that exports Netscape-format `cookies.txt` (e.g. *Get cookies.txt LOCALLY*).
+2. Put the file at this location on the server (no container restart needed):
    * `config/cookies/instagram.txt`
    * `config/cookies/x.txt`
    * `config/cookies/facebook.txt`
-3. Başarısız olmuş bir işi tekrar tetiklemek için:
+3. To trigger a failed job again:
    ```bash
    curl -X POST http://localhost:8484/jobs/<JOB_ID>/retry
    ```
 
 ---
 
-## API Özeti
+## API Summary
 
-`.env` içinde `API_KEY` tanımlıysa `/health` dışındaki tüm uçlarda `X-API-Key: <KEY>` veya `Authorization: Bearer <KEY>` başlığı gerekir.
+If `API_KEY` is set in `.env`, all endpoints except `/health` require an `X-API-Key: <KEY>` or `Authorization: Bearer <KEY>` header.
 
-| Metod & Yol | Açıklama |
+| Method & Path | Description |
 | :--- | :--- |
-| `GET /` | Web arayüzü, kurulum rehberi ve ikon (`/icon.png`, `/favicon.ico`) |
-| `GET /health` | Servis durumu, `yt-dlp` sürümü, kuyruk boyutu ve cookie durumu |
-| `POST /download` | `{"url": "..."}` gövdesiyle videoyu kuyruğa alır (`202` veya mevcutsa `200`) |
-| `POST /jobs/{id}/pause` · `resume` · `cancel` | Bitmemiş bir işi duraklatır, sürdürür veya iptal eder (duraklatma yarım dosyayı saklar) |
-| `POST /download?wait=true` | İndirme bitene kadar bekleyip sonucu döner (hata ayıklama için kullanışlı) |
-| `GET /jobs?limit=20&status=failed` | Son iş kayıtlarını ve varsa hata mesajlarını listeler |
-| `GET /jobs/{job_id}` | Tek bir işin detayını döner |
-| `GET /jobs/{job_id}/files/{sıra}` | İnen dosyayı istemciye gönderir (sıra 0'dan başlar; tarayıcı eklentisi kullanır) |
-| `POST /jobs/{job_id}/discard` | `"temporary": true` ile istenmiş, tamamlanmış işin dosyalarını ve kaydını siler; diğer işlere dokunmaz |
-| `POST /jobs/{job_id}/retry` | Başarısız/tamamlanmış işi yeniden kuyruğa alır |
+| `GET /` | Web interface, setup guide and icon (`/icon.png`, `/favicon.ico`) |
+| `GET /health` | Service status, `yt-dlp` version, queue size and cookie status |
+| `POST /download` | Queues a video with a `{"url": "..."}` body (`202`, or `200` if it already exists) |
+| `POST /jobs/{id}/pause` · `resume` · `cancel` | Pauses, resumes or cancels an unfinished job (pausing keeps the partial file) |
+| `POST /download?wait=true` | Waits until the download finishes and returns the result (handy for debugging) |
+| `GET /jobs?limit=20&status=failed` | Lists recent job records and any error messages |
+| `GET /jobs/{job_id}` | Returns the details of a single job |
+| `GET /jobs/{job_id}/files/{index}` | Sends the downloaded file to the client (index starts at 0; used by the browser extension) |
+| `POST /jobs/{job_id}/discard` | Deletes the files and record of a completed job requested with `"temporary": true`; other jobs are untouched |
+| `POST /jobs/{job_id}/retry` | Requeues a failed/completed job |
 
-## Sürüm ve build numarası
+## Version and Build Number
 
-Ana sayfada başlığın yanında ve altında, `/health` ve `/docs` içinde görünür. Sürüm `app/version.py` dosyasındaki `VERSION` değeridir; build numarası git commit sayısıdır. Sunucuya `.git` gitmediği için numara pakete `app/BUILD` dosyasıyla eklenir; elle `docker build` yaparsanız build `dev` görünür.
+Shown next to the title and at the bottom of the home page, and in `/health` and `/docs`. The version is the `VERSION` value in `app/version.py`; the build number is the git commit count. Since `.git` is not shipped to the server, the number is added to the package as an `app/BUILD` file; if you run `docker build` by hand, the build shows as `dev`.
 
-## `yt-dlp` Güncelleme
+## Updating `yt-dlp`
 
-Instagram ve X zaman zaman API değişikliği yapabildiğinden indirici arızalanırsa image'ı yeniden derlemeniz yeterlidir:
+Instagram and X change their APIs from time to time. If the downloader breaks, just rebuild the image:
 
 ```bash
 docker compose build --no-cache && docker compose up -d

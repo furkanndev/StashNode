@@ -85,5 +85,8 @@
   },
   "errDownload": {
     "message": "The file could not be saved to this computer."
+  },
+  "errStory": {
+    "message": "This story could not be found on the page. Reload the page and open the story again."
   }
 }

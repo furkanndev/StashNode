@@ -201,6 +201,8 @@ def _friendly_download_error(platform: str, raw_error: str, *, force_auth: bool 
         token in lowered
         for token in (
             "login required",
+            "logged out",  # Instagram: "Unauthorized logged out query." (story or highlight without a session)
+            "unauthorized",
             "sign in",
             "cookies",
             "requested content is not available",

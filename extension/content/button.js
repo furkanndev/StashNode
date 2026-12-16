@@ -1,6 +1,8 @@
 // The download button that appears over a video or photo. Sites only supply findTarget(),
 // which returns { url, want } (want names one slide of a post) or null, and may say which
-// elements count as media.
+// elements count as media. A target may also carry files(), when the page itself knows the
+// files to save: { files: [{ url, name }], detail } (detail: why there are none). Those are
+// saved without the server.
 (() => {
   const MIN_SIZE = 200;
   const IDLE_MS = 2500; // a still pointer means the post is being watched
@@ -50,7 +52,7 @@
     const labels = { downloading: "btnDownloading", paused: "btnResume", done: "btnDone", error: "btnError" };
     const working = (state) => state === "downloading" || state === "paused";
     // Field by field: a want that went through chrome.storage comes back with its keys reordered.
-    const keyOf = ({ url, want }) => JSON.stringify([url, want?.mediaId, want?.video, want?.index]);
+    const keyOf = ({ url, want }) => JSON.stringify([url, want?.mediaId, want?.video, want?.index, want?.asset]);
     let target = null;
     let key = null;
 
@@ -231,13 +233,25 @@
 
     function press(stopping) {
       const { state, progress } = states.get(key) ?? {};
-      const { url, want } = target;
+      const { url, want, files } = target;
       const action = stopping ? "cancel" : { downloading: "pause", paused: "resume" }[state];
       if (action === "cancel") states.delete(key);
       else states.set(key, { state: action === "pause" ? "paused" : "downloading", progress });
       render();
       restAfter();
-      chrome.runtime.sendMessage(action ? { type: "control", action, url, want } : { type: "download", url, want });
+      if (action) chrome.runtime.sendMessage({ type: "control", action, url, want });
+      else if (files) chrome.runtime.sendMessage({ type: "save", url, want, ...found(files) });
+      else chrome.runtime.sendMessage({ type: "download", url, want });
+    }
+
+    // A page that cannot tell its files sends none: the background reports it.
+    function found(files) {
+      try {
+        const { files: list = [], detail } = files();
+        return { files: list, detail };
+      } catch (error) {
+        return { files: [], detail: String(error?.message ?? error) };
+      }
     }
 
     chrome.runtime.onMessage.addListener((message) => {

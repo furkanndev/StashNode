@@ -25,7 +25,7 @@ downloads/
   ├── tiktok/             # TikTok videos and photos
   └── facebook/           # Facebook videos, reels and photos
 config/
-  └── cookies/            # Optional instagram.txt, x.txt, tiktok.txt and facebook.txt (stories require instagram.txt)
+  └── cookies/            # Optional instagram.txt, x.txt, tiktok.txt and facebook.txt (stories sent to the server require instagram.txt)
 data/                     # SQLite job history and temporary work area
 ```
 
@@ -127,7 +127,9 @@ On Instagram, YouTube, X, TikTok and Facebook, a download button appears when yo
 
 On Facebook and TikTok, no button appears for a post whose link cannot be found on the page; open the post on its own page. Content that requires login needs the matching file under `config/cookies/` on the server (`instagram.txt`, `x.txt`, `tiktok.txt`, `facebook.txt`, `youtube.txt`).
 
-Where no button appears, right-click the post link and choose **Download with StashNode**; the toolbar icon opens the settings page. On a swipeable post, the button downloads only the photo or video currently on screen; to get the whole post, right-click the post's date link. If the item on screen cannot be determined, everything is downloaded. Stories and private accounts do not use your browser session; they need `config/cookies/instagram.txt` on the server.
+Where no button appears, right-click the post link and choose **Download with StashNode**; the toolbar icon opens the settings page. On a swipeable post, the button downloads only the photo or video currently on screen; to get the whole post, right-click the post's date link. If the item on screen cannot be determined, everything is downloaded. Private accounts do not use your browser session; they need `config/cookies/instagram.txt` on the server.
+
+**Instagram stories and highlights** are saved by the extension itself, straight from the page you are watching, without the server. The extension keeps a copy of the story data that Instagram loads into the page anyway (it reads the page's own requests from inside the page; it makes no API calls of its own), and the browser then downloads the file from Instagram's media servers. Your session never leaves the browser and no cookie file is needed, so the risk to your account is low, though not zero. The part that reads the page's requests runs on Instagram even when the Instagram switch on the settings page is off; only the button follows the switch. The button saves the story on screen; on a highlight, if the item on screen cannot be determined, the whole highlight is saved. After installing or reloading the extension, refresh open Instagram tabs: stories loaded before that cannot be saved. These files go only to this computer's `Downloads/StashNode/` folder, not to the server.
 
 ---
 
@@ -251,7 +253,7 @@ Supported links: reels, `watch` and page videos, posts that contain a video, sin
 
 ## Adding Cookies (If Instagram / X / Facebook Fail)
 
-Instagram may block anonymous server requests, and age-restricted content on X may require a session.
+Instagram may block anonymous server requests, and age-restricted content on X may require a session. Instagram shows stories and highlights only to a signed-in viewer, so they need `instagram.txt` when they are sent from the iOS Shortcut or the web page (the browser extension does not need it).
 
 1. For safety, sign in to the site in a browser with a **secondary/throwaway account** and export the cookie file with an extension that exports Netscape-format `cookies.txt` (e.g. *Get cookies.txt LOCALLY*).
 2. Put the file at this location on the server (no container restart needed):

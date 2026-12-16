@@ -551,3 +551,75 @@ test("a paused slide keeps the copy it still needs", async () => {
   assert.equal(env.downloads.length, 1);
   assert.deepEqual(discards(env), []);
 });
+
+// Instagram stories: the page finds the files itself and nothing goes to the server.
+const STORY = "https://www.instagram.com/stories/ana/3513/";
+const STORY_FILE = { url: "https://scontent.cdninstagram.com/v/a.mp4", name: "2025-12-16_ana_3513.mp4" };
+
+test("files the page found are saved here without asking the server", async () => {
+  const env = setup();
+  await env.tracker.saveHere(STORY, 3, null, [STORY_FILE]);
+  await env.tracker.settled();
+
+  assert.deepEqual(env.downloads, [
+    { url: STORY_FILE.url, filename: "StashNode/2025-12-16_ana_3513.mp4", headers: {} },
+  ]);
+  assert.deepEqual(env.requests, []);
+  assert.deepEqual(env.reports.map((r) => [r.url, r.tabId, r.state]), [
+    [STORY, 3, "downloading"],
+    [STORY, 3, "done"],
+  ]);
+});
+
+test("a story the page could not find is reported and never sent to the server", async () => {
+  const env = setup();
+  await env.tracker.saveHere(STORY, 3, null, []);
+  assert.deepEqual(env.requests, []);
+  assert.deepEqual(env.downloads, []);
+  assert.deepEqual(env.errors().map((r) => r.errorKey), ["errStory"]);
+});
+
+test("a story works without a server address", async () => {
+  const env = setup({ settings: { serverUrl: "", apiKey: "" } });
+  await env.tracker.saveHere(STORY, 3, null, [STORY_FILE]);
+  await env.tracker.settled();
+  assert.equal(env.reports.at(-1).state, "done");
+});
+
+test("pressing again while a story is being saved does not save it twice", async () => {
+  const env = controllable();
+  await env.tracker.saveHere(STORY, 3, null, [STORY_FILE]);
+  await env.tracker.saveHere(STORY, 3, null, [STORY_FILE]);
+  env.finish(true);
+  await env.tracker.settled();
+  assert.equal(env.downloads.length, 1);
+});
+
+test("a story being saved can be paused, resumed and cancelled", async () => {
+  const env = controllable();
+  await env.tracker.saveHere(STORY, 3, null, [STORY_FILE]);
+  env.progress(40);
+  await env.tracker.control(STORY, 3, null, "pause");
+  await env.tracker.saveHere(STORY, 3, null, [STORY_FILE]); // pressing a paused story resumes it
+  await env.tracker.control(STORY, 3, null, "cancel");
+  await env.tracker.settled();
+
+  assert.deepEqual(env.moves, [["pause", 77], ["resume", 77], ["cancel", 77]]);
+  assert.equal(env.reports.at(-1).state, "cancelled");
+  assert.deepEqual(env.requests, []);
+});
+
+test("two items of one highlight are saved apart", async () => {
+  const env = controllable();
+  const HIGHLIGHT = "https://www.instagram.com/stories/highlights/987/";
+  await env.tracker.saveHere(HIGHLIGHT, 3, { asset: "a_n.jpg" }, [STORY_FILE]);
+  await env.tracker.saveHere(HIGHLIGHT, 3, { asset: "b_n.jpg" }, [STORY_FILE]);
+  assert.equal(env.downloads.length, 2);
+  assert.deepEqual(env.reports.map((r) => r.want.asset), ["a_n.jpg", "b_n.jpg"]);
+});
+
+test("the reason a story was not found is passed on", async () => {
+  const env = setup();
+  await env.tracker.saveHere(STORY, 3, null, [], "kept 0, this story 0, video blob, photo none");
+  assert.deepEqual(env.errors().map((r) => r.detail), ["kept 0, this story 0, video blob, photo none"]);
+});

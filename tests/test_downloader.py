@@ -1,6 +1,7 @@
 """Tests for hybrid downloader (yt-dlp + gallery-dl), image/video prep, and atomic saves."""
 
 import json
+import logging
 import os
 import subprocess
 import urllib.request
@@ -402,6 +403,40 @@ def test_empty_story_skips_ytdlp_fallback_and_auth_errors_point_to_cookies(
     monkeypatch.setattr("app.downloader._StashDownloadJob", AuthFailStoryJob)
     with pytest.raises(MediaDownloadError, match="config/cookies/instagram.txt"):
         dl.download("https://www.instagram.com/stories/nasa/", "instagram", job_id=14, media_kind="story")
+
+
+def test_logged_out_story_answer_points_to_cookies(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Instagram answers a story asked for without a session with "Unauthorized logged out query."."""
+    settings = Settings(
+        downloads_dir=tmp_path / "downloads",
+        config_dir=tmp_path / "config",
+        data_dir=tmp_path / "data",
+    )
+    settings.ensure_directories()
+
+    class FakeHighlightExtractor:
+        category = "instagram"
+        subcategory = "highlights"
+
+    class LoggedOutJob:
+        def __init__(self, extr, collected):
+            pass
+
+        def run(self) -> int:
+            logging.getLogger("instagram").error('"Unauthorized logged out query."')
+            return 4
+
+    monkeypatch.setattr("app.downloader.gallery_dl.extractor.find", lambda _url: FakeHighlightExtractor())
+    monkeypatch.setattr("app.downloader._StashDownloadJob", LoggedOutJob)
+
+    dl = VideoDownloader(settings)
+    with pytest.raises(MediaDownloadError, match="config/cookies/instagram.txt"):
+        dl.download(
+            "https://www.instagram.com/stories/highlights/17000000000000009/",
+            "instagram",
+            job_id=15,
+            media_kind="story",
+        )
 
 
 def test_video_downloader_translates_login_errors(

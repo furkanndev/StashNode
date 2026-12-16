@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, "../../extension/background.
 // Runs background.js against a stand-in browser and returns the listeners it registered.
 function load() {
   const listeners = {};
-  const calls = { options: 0, submitted: [] };
+  const calls = { options: 0, submitted: [], saved: [] };
   const event = (name) => ({ addListener: (listener) => (listeners[name] = listener) });
   const chrome = {
     i18n: { getMessage: (key) => key },
@@ -24,7 +24,11 @@ function load() {
   const StashTracker = {
     createTracker: (given) => {
       deps = given;
-      return { submit: async (url) => calls.submitted.push(url), pollOnce: async () => 0 };
+      return {
+        submit: async (url) => calls.submitted.push(url),
+        saveHere: (...args) => calls.saved.push(args),
+        pollOnce: async () => 0,
+      };
     },
   };
   vm.runInNewContext(source, { chrome, StashTracker, setTimeout, clearTimeout });
@@ -54,4 +58,12 @@ test("only a download seen to complete counts as saved", async () => {
   };
   assert.equal(await outcome([{ state: "complete" }]), true);
   assert.equal(await outcome([]), false); // erased from the list, e.g. taken over by another extension
+});
+
+test("files a page found are saved here, not sent to the server", async () => {
+  const { listeners, calls } = load();
+  const files = [{ url: "https://scontent.cdninstagram.com/a.mp4", name: "a.mp4" }];
+  await listeners.message({ type: "save", url: "https://www.instagram.com/stories/ana/1/", want: null, files }, { tab: { id: 4 } });
+  assert.deepEqual(calls.saved, [["https://www.instagram.com/stories/ana/1/", 4, null, files, undefined]]);
+  assert.deepEqual(calls.submitted, []);
 });

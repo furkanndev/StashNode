@@ -89,6 +89,10 @@ async function submit(url, tabId, want) {
 
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message?.type === "download") submit(message.url, sender.tab?.id, message.want);
+  // Files the page found itself (Instagram stories): saved here, the server is not involved.
+  if (message?.type === "save") {
+    tracker.saveHere(message.url, sender.tab?.id, message.want, message.files, message.detail);
+  }
   if (message?.type === "control") {
     tracker.control(message.url, sender.tab?.id, message.want, message.action).then(poll);
   }

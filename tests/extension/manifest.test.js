@@ -44,3 +44,18 @@ test("Firefox gets the same background files and an id", () => {
   assert.deepEqual(manifest.background.scripts, [...imported, manifest.background.service_worker]);
   assert.match(manifest.browser_specific_settings.gecko.id, /^[\w.-]+@[\w.-]+$/);
 });
+
+// It must be in place before Instagram's own code asks for anything, and see the page's requests.
+test("the Instagram media watcher runs inside the page, from the start", () => {
+  const manifest = json("manifest.json");
+  const watcher = manifest.content_scripts.find((s) => s.js.includes("content/instagram-media.js"));
+  assert.deepEqual(watcher, {
+    matches: ["https://www.instagram.com/*"],
+    js: ["content/instagram-media.js"],
+    world: "MAIN",
+    run_at: "document_start",
+  });
+  const button = manifest.content_scripts.find((s) => s.js.includes("content/instagram.js"));
+  assert.ok(button.js.indexOf("lib/instagram-story.js") < button.js.indexOf("content/instagram.js"));
+  assert.equal(button.world, undefined); // the button needs the extension's own APIs
+});

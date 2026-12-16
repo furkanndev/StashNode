@@ -5,7 +5,8 @@
   const TIMEOUT_MS = 3 * 60 * 60 * 1000; // covers the queue and a long video
   const UNREACHABLE_MS = 24 * 60 * 60 * 1000;
 
-  const keyOf = ({ url, want }) => (want ? `${url} ${want.mediaId ?? `${want.video ? "video" : "item"} ${want.index}`}` : url);
+  const keyOf = ({ url, want }) =>
+    want ? `${url} ${want.mediaId ?? want.asset ?? `${want.video ? "video" : "item"} ${want.index}`}` : url;
   const isVideo = (path) => /\.(mp4|gif)$/i.test(path ?? ""); // X's "GIFs" are videos on the page
 
   // Indexes of the files to save. A slide that cannot be matched means the whole post.
@@ -183,6 +184,17 @@
 
     // Saves the finished job's files on this computer.
     async function saveFiles(settings, jobId, job, body, save) {
+      const list = () =>
+        pick(body.file_paths, job.want).map((index) => ({
+          url: api.fileUrl(settings.serverUrl, jobId, index),
+          filename: `StashNode/${saveName(body.file_paths[index], body)}`,
+          headers: api.authHeaders(settings.apiKey),
+        }));
+      if (await saveAll(job, save, list)) await discard(settings, jobId);
+    }
+
+    // Answers true when every file arrived.
+    async function saveAll(job, save, list) {
       const onProgress = (percent) => {
         if (save.paused || save.cancelled) return;
         save.percent = percent;
@@ -195,17 +207,9 @@
         else if (save.paused) transfer.pause(id);
       };
       try {
-        for (const index of pick(body.file_paths, job.want)) {
+        for (const item of list()) {
           if (save.cancelled) break;
-          const finished = await download(
-            {
-              url: api.fileUrl(settings.serverUrl, jobId, index),
-              filename: `StashNode/${saveName(body.file_paths[index], body)}`,
-              headers: api.authHeaders(settings.apiKey),
-            },
-            onProgress,
-            onStart,
-          );
+          const finished = await download(item, onProgress, onStart);
           if (finished === false) save.cancelled = true;
         }
         saved = !save.cancelled;
@@ -216,7 +220,27 @@
         busy.delete(keyOf(job));
         saves.delete(keyOf(job));
       }
-      if (saved) await discard(settings, jobId);
+      return saved;
+    }
+
+    // Files the page found itself (Instagram stories, shown only to a signed-in viewer): saved
+    // straight from the site, and the server is not asked at all. files: [{ url, name }]; when
+    // there are none, detail says what the page showed.
+    function saveHere(url, tabId, want, files, detail) {
+      const job = { url, tabId, want };
+      const key = keyOf(job);
+      const save = saves.get(key);
+      if (save) return save.paused ? controlSave(job, save, "resume") : tell(job, "downloading");
+      if (busy.has(key)) return tell(job, "downloading");
+      if (!Array.isArray(files) || !files.length) return fail(job, "errStory", detail);
+
+      const fresh = { jobId: null, id: null, percent: null, paused: false, cancelled: false };
+      busy.add(key);
+      saves.set(key, fresh);
+      tell(job, "downloading");
+      const list = () => files.map((file) => ({ url: file.url, filename: `StashNode/${file.name}`, headers: {} }));
+      const task = saveAll(job, fresh, list).finally(() => running.delete(task));
+      running.add(task);
     }
 
     async function check(settings, key, job) {
@@ -285,7 +309,7 @@
 
     const settled = () => Promise.all(running);
 
-    return { submit, control, pollOnce, settled };
+    return { submit, saveHere, control, pollOnce, settled };
   }
 
   globalThis.StashTracker = { createTracker };

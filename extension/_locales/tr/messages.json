@@ -85,5 +85,8 @@
   },
   "errDownload": {
     "message": "Dosya bilgisayara indirilemedi."
+  },
+  "errStory": {
+    "message": "Bu hikaye sayfada bulunamadı. Sayfayı yenileyip hikayeyi yeniden açın."
   }
 }

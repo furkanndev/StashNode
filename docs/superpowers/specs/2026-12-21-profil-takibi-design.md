@@ -1,6 +1,6 @@
 # StashNode profil takibi — tasarım
 
-Tarih: 2026-12-21 · Durum: onay bekliyor (2026-12-22: akış başına durum, ayrı takip cookie klasörü)
+Tarih: 2026-12-21 · Durum: onaylandı 2026-12-22 (akış başına durum, ayrı takip cookie klasörü)
 
 ## Amaç
 

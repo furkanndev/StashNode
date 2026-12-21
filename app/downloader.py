@@ -195,30 +195,36 @@ def _youtube_options(max_height: int) -> dict[str, Any]:
     }
 
 
+_AUTH_ERROR_TOKENS: tuple[str, ...] = (
+    "login required",
+    "logged out",  # Instagram: "Unauthorized logged out query." (story or highlight without a session)
+    "unauthorized",
+    "sign in",
+    "cookies",
+    "requested content is not available",
+    "http redirect to login",
+    "redirect to challenge",
+    "account credentials required",
+    "insufficient privileges",
+    "protected",
+    "rate-limit",
+    "429",
+    "401",
+    "403",
+    "nsfw",
+    "age-restricted",
+)
+
+
+def looks_like_auth_error(raw_error: str) -> bool:
+    """True when the platform refused access or wants a session (login, block, rate limit)."""
+    lowered = raw_error.lower()
+    return any(token in lowered for token in _AUTH_ERROR_TOKENS)
+
+
 def _friendly_download_error(platform: str, raw_error: str, *, force_auth: bool = False) -> str:
     lowered = raw_error.lower()
-    if force_auth or any(
-        token in lowered
-        for token in (
-            "login required",
-            "logged out",  # Instagram: "Unauthorized logged out query." (story or highlight without a session)
-            "unauthorized",
-            "sign in",
-            "cookies",
-            "requested content is not available",
-            "http redirect to login",
-            "redirect to challenge",
-            "account credentials required",
-            "insufficient privileges",
-            "protected",
-            "rate-limit",
-            "429",
-            "401",
-            "403",
-            "nsfw",
-            "age-restricted",
-        )
-    ):
+    if force_auth or looks_like_auth_error(raw_error):
         cookie_name = {
             "instagram": "instagram.txt",
             "x": "x.txt",

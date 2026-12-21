@@ -1,0 +1,219 @@
+"""List the newest items of a profile feed with gallery-dl, without downloading anything."""
+
+from __future__ import annotations
+
+import logging
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+import gallery_dl.config
+import gallery_dl.extractor
+import gallery_dl.job
+import gallery_dl.util
+
+from app.downloader import (
+    _GALLERY_DL_LOCK,
+    _ScopedLogCapture,
+    _invalidate_gdl_memory_cache_if_needed,
+    looks_like_auth_error,
+)
+from app.watch.detect import FETCH_LIMIT, FeedEntry, as_utc
+from app.watch.profiles import FeedKind, Platform, feed_source_url
+
+logger = logging.getLogger("stashnode.watch")
+
+Fetcher = Callable[[Platform, str, FeedKind, "Path | None"], list[FeedEntry]]
+
+_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
+_TIKTOK_POST_RE = re.compile(r"/@[^/]+/(video|photo)/(\d+)")
+_GDL_LOGGERS = ("instagram", "twitter", "tiktok", "gallery-dl", "extractor", "job")
+
+
+class FeedFetchError(Exception):
+    """A feed could not be listed. `auth` is True when the platform wants a session or blocked us."""
+
+    def __init__(self, message: str, *, auth: bool) -> None:
+        super().__init__(message)
+        self.auth = auth
+
+
+_EMPTY_FEED_MARKERS = ("could not extract any",)
+
+
+def classify_failure(platform: Platform, kind: FeedKind, message: str, *, used_cookie: bool) -> FeedFetchError | None:
+    """The error to report for a feed that listed nothing, or None when it is just empty."""
+    lowered = message.lower()
+    if any(marker in lowered for marker in _EMPTY_FEED_MARKERS):
+        return None
+    auth = looks_like_auth_error(message)
+    if platform == "instagram" and not used_cookie and "could not be found" in lowered:
+        auth = True  # logged out, Instagram hides profiles that exist
+    return FeedFetchError(message[:300], auth=auth)
+
+
+def _text(value: Any) -> str | None:
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _entry_id(platform: Platform, kind: FeedKind, kw: dict[str, Any]) -> str | None:
+    if platform == "instagram":
+        value = kw.get("media_id") if kind == "stories" else kw.get("post_id")
+    elif platform == "x":
+        value = kw.get("tweet_id")
+    else:
+        value = kw.get("id")
+    return str(value) if value not in (None, "") else None
+
+
+def _entry_url(platform: Platform, username: str, kind: FeedKind, item_id: str, kw: dict[str, Any]) -> str:
+    if platform == "instagram":
+        if kind == "stories":
+            return f"https://www.instagram.com/stories/{username}/{item_id}/"
+        shortcode = kw.get("post_shortcode") or kw.get("shortcode")
+        return f"https://www.instagram.com/p/{shortcode}/" if shortcode else f"https://www.instagram.com/{username}/"
+    if platform == "x":
+        return f"https://x.com/{username}/status/{item_id}"
+    return f"https://www.tiktok.com/@{username}/video/{item_id}"
+
+
+def _thumbnail(platform: Platform, kw: dict[str, Any]) -> str | None:
+    if platform == "instagram":
+        return _text(kw.get("display_url"))
+    if platform == "x" and str(kw.get("extension", "")).lower() in _IMAGE_EXTENSIONS:
+        return _text(kw.get("_url"))
+    return _text(kw.get("thumbnail")) or _text(kw.get("cover"))
+
+
+def entries_from_kwdicts(
+    platform: Platform, username: str, kind: FeedKind, kwdicts: list[dict[str, Any]]
+) -> list[FeedEntry]:
+    """One entry per post or story; the files of a carousel share one entry."""
+    entries: dict[str, FeedEntry] = {}
+    for kw in kwdicts:
+        item_id = _entry_id(platform, kind, kw)
+        if item_id is None:
+            continue
+        key = f"{kind}:{item_id}"
+        if key in entries:
+            continue
+        date = kw.get("date")
+        entries[key] = FeedEntry(
+            key=key,
+            kind=kind,
+            url=_entry_url(platform, username, kind, item_id, kw),
+            caption=None if kind == "stories" else _text(kw.get("description") or kw.get("content") or kw.get("desc")),
+            thumbnail=_thumbnail(platform, kw),
+            date=as_utc(date) if isinstance(date, datetime) else None,
+        )
+    return list(entries.values())
+
+
+def tiktok_entries_from_urls(username: str, kind: FeedKind, urls: list[str]) -> list[FeedEntry]:
+    """Entries from the links of TikTok's post list, without opening each post."""
+    entries: dict[str, FeedEntry] = {}
+    for url in urls:
+        match = _TIKTOK_POST_RE.search(url)
+        if match is None:
+            continue
+        media, item_id = match.groups()
+        key = f"{kind}:{item_id}"
+        if key not in entries:
+            entries[key] = FeedEntry(
+                key=key,
+                kind=kind,
+                url=f"https://www.tiktok.com/@{username}/{media}/{item_id}",
+                caption=None,
+                thumbnail=None,
+                # The top 32 bits of a TikTok id are its creation time.
+                date=datetime.fromtimestamp(int(item_id) >> 32, tz=timezone.utc),
+            )
+    return list(entries.values())
+
+
+class _ListJob(gallery_dl.job.Job):
+    """Collects file metadata and downloads nothing."""
+
+    def __init__(self, extr: Any, collected: list[dict[str, Any]]) -> None:
+        super().__init__(extr)
+        self._collected = collected
+
+    def handle_url(self, url: str, kwdict: dict[str, Any]) -> None:
+        self._collected.append({**kwdict, "_url": url})
+
+    def handle_queue(self, url: str, kwdict: dict[str, Any]) -> None:
+        pass
+
+
+def fetch_feed(
+    platform: Platform, username: str, kind: FeedKind, cookie_file: Path | None, *, cache_path: Path
+) -> list[FeedEntry]:
+    url = feed_source_url(platform, username, kind)
+    collected: list[dict[str, Any]] = []
+    collected_urls: list[str] = []
+    capture = _ScopedLogCapture()
+    loggers = [logging.getLogger(name) for name in _GDL_LOGGERS]
+
+    with _GALLERY_DL_LOCK:
+        gallery_dl.util.FLAGS.clear()
+        gallery_dl.config.clear()
+        try:
+            gallery_dl.config.set(("cache",), "file", str(cache_path))
+            _invalidate_gdl_memory_cache_if_needed(platform, cookie_file)
+            gallery_dl.config.set(("output",), "mode", "null")
+            gallery_dl.config.set(("extractor",), "post-range", f"1-{FETCH_LIMIT}")
+            gallery_dl.config.set(("extractor",), "cookies-update", False)
+            gallery_dl.config.set(("extractor", "instagram"), "user-cache", False)
+            gallery_dl.config.set(("extractor", "twitter"), "text-tweets", True)
+            gallery_dl.config.set(("extractor", "twitter"), "retweets", False)
+            gallery_dl.config.set(("extractor", "twitter"), "replies", False)
+            gallery_dl.config.set(("extractor", "tiktok"), "tiktok-range", f"1-{FETCH_LIMIT}")
+            if cookie_file is not None:
+                gallery_dl.config.set(("extractor",), "cookies", str(cookie_file))
+            for log_obj in loggers:
+                log_obj.addHandler(capture)
+
+            extr = gallery_dl.extractor.find(url)
+            if extr is None:
+                raise FeedFetchError(f"Desteklenmeyen akış: {url}", auth=False)
+            if platform == "tiktok":
+                # TikTok's extractor opens every post page (often refused); the list alone has the ids.
+                try:
+                    extr.initialize()
+                    urls = [str(url) for url in extr.posts()]
+                except Exception as exc:
+                    error = classify_failure(platform, kind, str(exc) or exc.__class__.__name__,
+                                             used_cookie=cookie_file is not None)
+                    if error is not None:
+                        raise error from exc
+                    urls = []
+                collected_urls = urls
+                status = 0
+            else:
+                status = int(_ListJob(extr, collected).run() or 0)
+        finally:
+            for log_obj in loggers:
+                log_obj.removeHandler(capture)
+            gallery_dl.util.FLAGS.clear()
+            gallery_dl.config.clear()
+
+    if platform == "tiktok":
+        entries = tiktok_entries_from_urls(username, kind, collected_urls)
+    else:
+        entries = entries_from_kwdicts(platform, username, kind, collected)
+    if not entries and (status or capture.messages):
+        message = capture.messages[-1] if capture.messages else f"gallery-dl durum kodu {status}"
+        error = classify_failure(platform, kind, message, used_cookie=cookie_file is not None)
+        if error is not None:
+            raise error
+    return entries
+
+
+def make_fetcher(cache_path: Path) -> Fetcher:
+    def fetch(platform: Platform, username: str, kind: FeedKind, cookie_file: Path | None) -> list[FeedEntry]:
+        return fetch_feed(platform, username, kind, cookie_file, cache_path=cache_path)
+
+    return fetch

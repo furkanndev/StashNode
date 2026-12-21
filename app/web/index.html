@@ -36,6 +36,14 @@
     .bad { color: #ff7b72; }
     #jobs { list-style: none; padding: 0; }
     #jobs li { padding: 10px 0; border-top: 1px solid #262626; overflow-wrap: anywhere; }
+    #watchlist { list-style: none; padding: 0; margin-top: 12px; }
+    #watchlist > li { padding: 10px 0; border-top: 1px solid #262626; overflow-wrap: anywhere; }
+    #watchlist a, #watch details a { margin: 0; }
+    #watchlist .actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+    #watchlist .actions button { padding: 5px 10px; font-size: 13px; }
+    #watch details summary { margin: 4px 0; font-size: 13px; }
+    #watch details ul { list-style: none; padding: 0; font-size: 13px; }
+    #watchresult { overflow-wrap: anywhere; }
     summary { cursor: pointer; color: #d1a03e; font-size: 14px; margin-bottom: 10px; }
     .drawing { display: block; width: 100%; max-width: 430px; margin: 0 auto 8px; border-radius: 12px; }
     nav { text-align: center; }
@@ -94,6 +102,28 @@
         <ul id="jobs"></ul>
         <p id="jobsnote" class="muted"></p>
         <button type="button" class="plain" id="refresh"><span lang="tr">Yenile</span><span lang="en">Refresh</span></button>
+      </section>
+
+      <section id="watch">
+        <h2 lang="tr">Profil takibi</h2>
+        <h2 lang="en">Profile watch</h2>
+        <p class="muted" lang="tr">Takip ettiğiniz hesap yeni bir post veya story paylaşınca telefonunuza bildirim gelir. İndirme yapılmaz.</p>
+        <p class="muted" lang="en">When a watched account shares a new post or story, a notification reaches your phone. Nothing is downloaded.</p>
+        <p id="watchoff" class="bad" hidden><span lang="tr">Takip kapalı (WATCH_ENABLED=false).</span><span lang="en">Watching is turned off (WATCH_ENABLED=false).</span></p>
+        <form id="watchform">
+          <label for="watchlink"><span lang="tr">Profil linki</span><span lang="en">Profile link</span></label>
+          <input id="watchlink" type="text" inputmode="url" autocomplete="off">
+          <button type="submit" id="watchadd"><span lang="tr">Ekle</span><span lang="en">Add</span></button>
+        </form>
+        <p id="watchresult" role="status"></p>
+        <p id="watchchannels" class="muted"></p>
+        <p id="watchnochannel" class="muted" hidden>
+          <span lang="tr">Bildirim kanalı ayarlı değil: yeni içerikler yalnızca aşağıdaki listede görünür. ntfy veya Telegram ayarı için README'deki "Profile watch" bölümüne bakın.</span>
+          <span lang="en">No notification channel is set: new items only show in the list below. See the "Profile watch" section of the README to set up ntfy or Telegram.</span>
+        </p>
+        <button type="button" class="plain" id="watchtest" hidden><span lang="tr">Test bildirimi gönder</span><span lang="en">Send a test notification</span></button>
+        <ul id="watchlist"></ul>
+        <p id="watchnote" class="muted"></p>
       </section>
 
       <section>
@@ -375,6 +405,15 @@
         badKey: "API anahtarı eksik veya yanlış.", serverError: "Sunucu hatası", unreachable: "Sunucuya ulaşılamadı.",
         unknown: "Bilinmeyen hata", done: "İndirildi: ", notDone: "İndirilemedi: ",
         pasteFirst: "Önce bir bağlantı yapıştırın.", sending: "Gönderiliyor...",
+        watchPlaceholder: "instagram.com/kullanici, x.com/kullanici, tiktok.com/@kullanici",
+        w_paused: "duraklatıldı", w_login_required: "giriş gerekiyor", w_error: "hata", w_waiting: "ilk kontrol bekleniyor", w_ok: "çalışıyor",
+        posts: "Postlar", stories: "Story'ler", post: "post", story: "story",
+        lastCheck: "son kontrol", lastFound: "Son bulunan", never: "henüz yok", justNow: "az önce",
+        minAgo: "dk önce", hourAgo: "sa önce", dayAgo: "gün önce",
+        checkNow: "Şimdi kontrol et", pause: "Duraklat", resume: "Devam et", remove: "Sil", recent: "Son bulunanlar",
+        noWatch: "Henüz takip edilen hesap yok.", noItems: "Henüz bir şey bulunmadı.", channels: "Bildirim",
+        added: "Eklendi. İlk kontrol birazdan yapılacak.", removeAsk: "Bu hesap takipten çıkarılsın mı?",
+        testDone: "Test bildirimi: ", sent: "gönderildi", failedTo: "gönderilemedi",
       },
       en: {
         queued: "Queued", downloading: "Downloading", paused: "Paused", completed: "Downloaded", failed: "Failed",
@@ -383,6 +422,15 @@
         badKey: "The API key is missing or wrong.", serverError: "Server error", unreachable: "Cannot reach the server.",
         unknown: "Unknown error", done: "Downloaded: ", notDone: "Download failed: ",
         pasteFirst: "Paste a link first.", sending: "Sending...",
+        watchPlaceholder: "instagram.com/user, x.com/user, tiktok.com/@user",
+        w_paused: "paused", w_login_required: "login required", w_error: "error", w_waiting: "waiting for the first check", w_ok: "working",
+        posts: "Posts", stories: "Stories", post: "post", story: "story",
+        lastCheck: "last check", lastFound: "Last found", never: "not yet", justNow: "just now",
+        minAgo: "min ago", hourAgo: "h ago", dayAgo: "d ago",
+        checkNow: "Check now", pause: "Pause", resume: "Resume", remove: "Remove", recent: "Recently found",
+        noWatch: "No accounts are watched yet.", noItems: "Nothing found yet.", channels: "Notifications",
+        added: "Added. The first check runs shortly.", removeAsk: "Stop watching this account?",
+        testDone: "Test notification: ", sent: "sent", failedTo: "failed",
       },
     };
     let lang = "tr";
@@ -519,6 +567,178 @@
       }
     }
 
+    const PLATFORMS = { instagram: "Instagram", x: "X", tiktok: "TikTok" };
+    let watchTimer = null;
+
+    function ago(iso) {
+      if (!iso) return t("never");
+      const minutes = Math.round((Date.now() - Date.parse(iso)) / 60000);
+      if (minutes < 1) return t("justNow");
+      if (minutes < 60) return minutes + " " + t("minAgo");
+      if (minutes < 48 * 60) return Math.round(minutes / 60) + " " + t("hourAgo");
+      return Math.round(minutes / 1440) + " " + t("dayAgo");
+    }
+
+    function safeLink(url, text) {
+      const link = document.createElement("a");
+      link.textContent = text;
+      if (/^https:\/\//.test(url || "")) {
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      }
+      return link;
+    }
+
+    function sayWatch(text, kind) {
+      $("watchresult").textContent = text;
+      $("watchresult").className = kind || "";
+    }
+
+    async function watchAction(path, options) {
+      try {
+        await api(path, options);
+      } catch (error) {
+        sayWatch(error.message, "bad");
+      }
+      loadWatch();
+    }
+
+    function smallButton(label, onClick) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "plain";
+      button.textContent = label;
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        await onClick();
+        button.disabled = false;
+      });
+      return button;
+    }
+
+    function watchEntry(profile) {
+      const item = document.createElement("li");
+      const title = document.createElement("div");
+      title.append(safeLink(profile.profile_url, "@" + profile.username), " · " + PLATFORMS[profile.platform]);
+      item.append(title);
+
+      profile.feeds.forEach((feed) => {
+        const line = document.createElement("div");
+        let text = t(feed.kind) + ": " + t("w_" + feed.status);
+        if (feed.status === "login_required") text += " (config/cookies/watch/" + profile.platform + ".txt)";
+        if (feed.status === "error" && feed.error) text += " — " + feed.error;
+        text += " · " + t("lastCheck") + " " + ago(feed.last_checked_at);
+        line.textContent = text;
+        line.className = feed.status === "ok" ? "ok" : (feed.status === "error" || feed.status === "login_required") ? "bad" : "muted";
+        item.append(line);
+      });
+
+      if (profile.last_item) {
+        const last = document.createElement("div");
+        last.className = "muted";
+        last.textContent = t("lastFound") + ": " + t(profile.last_item.kind === "stories" ? "story" : "post") + ", " + ago(profile.last_item.first_seen_at);
+        item.append(last);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const base = "/watch/profiles/" + profile.id;
+      actions.append(
+        smallButton(t("checkNow"), () => watchAction(base + "/check", { method: "POST" })),
+        smallButton(profile.paused ? t("resume") : t("pause"), () => watchAction(base + (profile.paused ? "/resume" : "/pause"), { method: "POST" })),
+        smallButton(t("remove"), async () => {
+          if (confirm(t("removeAsk"))) await watchAction(base, { method: "DELETE" });
+        }),
+      );
+      item.append(actions);
+
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = t("recent");
+      const list = document.createElement("ul");
+      details.append(summary, list);
+      details.addEventListener("toggle", async () => {
+        if (!details.open) return;
+        clearTimeout(watchTimer);  // a refresh would close the list being read
+        try {
+          const items = await api(base + "/items?limit=20");
+          if (!items.length) {
+            const empty = document.createElement("li");
+            empty.className = "muted";
+            empty.textContent = t("noItems");
+            return list.replaceChildren(empty);
+          }
+          list.replaceChildren(...items.map((found) => {
+            const row = document.createElement("li");
+            const label = t(found.kind === "stories" ? "story" : "post") + " · " + ago(found.first_seen_at);
+            row.append(safeLink(found.url, label));
+            if (found.caption) row.append(" · " + found.caption.slice(0, 80));
+            return row;
+          }));
+        } catch (error) {
+          list.replaceChildren();
+          sayWatch(error.message, "bad");
+        }
+      });
+      item.append(details);
+      return item;
+    }
+
+    async function loadWatch() {
+      clearTimeout(watchTimer);
+      let state;
+      try {
+        state = await api("/watch");
+      } catch (error) {
+        $("watchlist").replaceChildren();
+        $("watchnote").textContent = error.message;
+        return;
+      }
+      $("watchoff").hidden = state.enabled;
+      $("watchnochannel").hidden = state.channels.length > 0;
+      $("watchtest").hidden = state.channels.length === 0;
+      const mark = (name) => (state.channels.includes(name) ? "✓" : "✗");
+      $("watchchannels").textContent = t("channels") + ": ntfy " + mark("ntfy") + " · Telegram " + mark("telegram");
+      $("watchnote").textContent = state.profiles.length ? "" : t("noWatch");
+      $("watchlist").replaceChildren(...state.profiles.map(watchEntry));
+      watchTimer = setTimeout(loadWatch, 60000);
+    }
+
+    $("watchform").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const url = $("watchlink").value.trim();
+      if (!url) return sayWatch(t("pasteFirst"), "bad");
+      $("watchadd").disabled = true;
+      try {
+        await api("/watch/profiles", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        $("watchlink").value = "";
+        sayWatch(t("added"), "ok");
+      } catch (error) {
+        sayWatch(error.message, "bad");
+      } finally {
+        $("watchadd").disabled = false;
+      }
+      loadWatch();
+    });
+
+    $("watchtest").addEventListener("click", async () => {
+      $("watchtest").disabled = true;
+      try {
+        const data = await api("/watch/test-notification", { method: "POST" });
+        const parts = Object.entries(data.results).map(([name, error]) => name + " " + (error === null ? t("sent") : t("failedTo") + " (" + error + ")"));
+        sayWatch(t("testDone") + parts.join(", "), Object.values(data.results).every((e) => e === null) ? "ok" : "bad");
+      } catch (error) {
+        sayWatch(error.message, "bad");
+      } finally {
+        $("watchtest").disabled = false;
+      }
+    });
+
     $("form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const url = $("link").value.trim();
@@ -555,13 +775,16 @@
       document.querySelectorAll("[data-set-lang]").forEach((el) => { el.setAttribute("aria-pressed", String(el.dataset.setLang === lang)); });
       document.querySelectorAll("[data-copy]").forEach((el) => { el.innerHTML = el.dataset.label; });
       $("link").placeholder = t("placeholder");
+      $("watchlink").placeholder = t("watchPlaceholder");
     }
     document.querySelectorAll("[data-set-lang]").forEach((el) => {
       el.addEventListener("click", () => {
         localStorage.setItem("stashnode-lang", el.dataset.setLang);
         setLanguage(el.dataset.setLang);
         say("");
+        sayWatch("");
         loadJobs();
+        loadWatch();
       });
     });
     setLanguage(localStorage.getItem("stashnode-lang") || (navigator.language.startsWith("tr") ? "tr" : "en"));
@@ -572,6 +795,7 @@
       localStorage.setItem("stashnode-api-key", $("apikey").value.trim());
       loadJobs();
       loadFolders();
+      loadWatch();
     });
 
     (async () => {
@@ -586,6 +810,7 @@
       }
       loadJobs();
       loadFolders();
+      loadWatch();
     })();
   </script>
 </body>

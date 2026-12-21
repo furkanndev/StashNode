@@ -134,3 +134,10 @@ def test_watch_uses_only_watch_cookie_folder(tmp_path: Path) -> None:
         (cookies / "watch" / "instagram.txt").write_text("x", encoding="utf-8")
         assert client.get("/watch").json()["cookies"]["instagram"] is True
         assert client.get("/health").json()["cookies"]["instagram"] is True  # downloads: config/cookies only
+
+
+def test_home_page_has_watch_section(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        html = client.get("/").text
+        assert 'id="watch"' in html and 'id="watchform"' in html and 'api("/watch")' in html
+        assert '<h2 lang="tr">Profil takibi</h2>' in html and '<h2 lang="en">Profile watch</h2>' in html

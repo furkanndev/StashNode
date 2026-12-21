@@ -10,6 +10,7 @@ A lightweight media downloader that runs in Docker on a home server. Using iOS S
 * **X GIFs:** X serves GIFs as silent MP4s; StashNode converts them to looping `.gif` files with `ffmpeg` (the file is much larger than the MP4 and limited to 256 colors). If conversion fails, it saves the `.mp4` instead.
 * **Atomic file writes:** Downloads are finished in `data/tmp/` first and then moved into the shared folder atomically, so iOS never sees a half-written file.
 * **Duplicate protection:** Strips tracking parameters (`?igsh=`, `?s=`, `?t=`, `utm_*`) and does not download the same video twice. If you delete the file over Samba, you can download it again.
+* **Profile watch:** Add X, Instagram or TikTok profiles and get a phone notification (ntfy and/or Telegram) when they share a new post or story. It only notifies; nothing is downloaded. See [Profile Watch](#profile-watch).
 * **Cookie hot-reload:** Drop `config/cookies/instagram.txt`, `x.txt` or `facebook.txt` in place and they are picked up without restarting the container.
 
 ---
@@ -26,6 +27,7 @@ downloads/
   └── facebook/           # Facebook videos, reels and photos
 config/
   └── cookies/            # Optional instagram.txt, x.txt, tiktok.txt and facebook.txt (stories sent to the server require instagram.txt)
+      └── watch/          # Optional cookies used only by profile watch (see "Profile Watch")
 data/                     # SQLite job history and temporary work area
 ```
 
@@ -251,6 +253,37 @@ Supported links: reels, `watch` and page videos, posts that contain a video, sin
 
 ---
 
+## Profile Watch
+
+StashNode can keep an eye on X, Instagram and TikTok profiles and notify your phone when one of them shares a new post or story. It is a separate feature from downloading: it **only notifies**. The notification links to the post; download it the usual way if you want it.
+
+### Adding profiles
+
+Open the web interface and use the **Profile watch** section: paste a profile link (`instagram.com/user`, `x.com/user`, `tiktok.com/@user`) and press **Add**. Everything already on the profile counts as seen, so you are not flooded with old posts. Each account can be checked now, paused or removed, and **Recently found** lists what was found lately.
+
+The server checks every profile about every 45 minutes (`WATCH_INTERVAL_MINUTES`, at least 15), with random gaps between checks. More than three new items from one account in one round arrive as a single summary ("5 yeni story"). If an account cannot be checked three times in a row you get one warning, and another when it works again.
+
+### Notifications: ntfy and Telegram
+
+Set one or both in `.env`, then recreate the container. Without any channel, new items only show in the web interface.
+
+* **ntfy:** install the ntfy app on your phone and subscribe to a topic with a hard-to-guess name. Set `NTFY_URL` (for example `https://ntfy.sh`, or your own ntfy server) and `NTFY_TOPIC`. `NTFY_TOKEN` is optional, for servers that need an access token.
+* **Telegram:** create a bot with [@BotFather](https://t.me/BotFather) and set `TELEGRAM_BOT_TOKEN`. Send your bot a message, open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id` into `TELEGRAM_CHAT_ID`.
+
+Use **Send a test notification** in the web interface to check the setup. `WATCH_ENABLED=false` turns watching off.
+
+### What needs a cookie
+
+| Platform | Posts | Stories | Cookie |
+| :--- | :--- | :--- | :--- |
+| Instagram | Posts and reels | Yes | Needed for stories (`watch/instagram.txt`). Posts are tried without one first; Instagram often asks to log in |
+| X | The account's own posts (not reposts or replies) | — | Needed (`watch/x.txt`) |
+| TikTok | Videos and photos | Yes | Not needed |
+
+Watch cookies go in **`config/cookies/watch/`** (`instagram.txt`, `x.txt`, `tiktok.txt`, Netscape format as in [Adding Cookies](#adding-cookies-if-instagram--x--facebook-fail)). They are used only by profile watch and **do not change how downloads work**; downloads keep using `config/cookies/` alone. A feed whose cookie is missing shows **login required** and starts on its own once the file is in place.
+
+> **Use a secondary account for watch cookies, never your main account.** Automated checking breaks the platforms' terms of use, and the account whose cookie is used may be limited or banned. Keep the watch list short and the interval long.
+
 ## Adding Cookies (If Instagram / X / Facebook Fail)
 
 Instagram may block anonymous server requests, and age-restricted content on X may require a session. Instagram shows stories and highlights only to a signed-in viewer, so they need `instagram.txt` when they are sent from the iOS Shortcut or the web page (the browser extension does not need it).
@@ -283,6 +316,12 @@ If `API_KEY` is set in `.env`, all endpoints except `/health` require an `X-API-
 | `GET /jobs/{job_id}/files/{index}` | Sends the downloaded file to the client (index starts at 0; used by the browser extension) |
 | `POST /jobs/{job_id}/discard` | Deletes the files and record of a completed job requested with `"temporary": true`; other jobs are untouched |
 | `POST /jobs/{job_id}/retry` | Requeues a failed/completed job |
+| `GET /watch` | Profile watch state: channels, watch cookies, watched profiles and their status |
+| `POST /watch/profiles` | Adds a profile with a `{"url": "..."}` body (`400` for a non-profile link, `409` if already watched) |
+| `DELETE /watch/profiles/{id}` | Stops watching a profile |
+| `POST /watch/profiles/{id}/pause` · `resume` · `check` | Pauses, resumes or checks a profile now (`check` at most every 2 minutes) |
+| `GET /watch/profiles/{id}/items?limit=20` | Items recently found on a profile |
+| `POST /watch/test-notification` | Sends a test notification to every configured channel |
 
 ## Version and Build Number
 

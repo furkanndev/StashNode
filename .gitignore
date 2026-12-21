@@ -9,6 +9,7 @@ venv/
 # Environment & secrets
 .env
 config/cookies/*.txt
+config/cookies/watch/*.txt
 !config/cookies/.gitkeep
 
 # Runtime data & downloaded media

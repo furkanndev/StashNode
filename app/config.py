@@ -23,6 +23,12 @@ def _parse_float(raw: str | None, default: float, minimum: float = 0.0) -> float
     return max(minimum, value)
 
 
+def _parse_text(raw: str | None) -> str | None:
+    if raw is None or not raw.strip():
+        return None
+    return raw.strip()
+
+
 def _parse_int(raw: str | None, default: int, minimum: int = 0) -> int:
     if raw is None or not raw.strip():
         return default
@@ -47,10 +53,22 @@ class Settings:
     log_level: str = "INFO"
     depo_dir: Path | None = None
     disks_dir: Path | None = None
+    watch_enabled: bool = True
+    watch_interval_minutes: int = 45
+    ntfy_url: str | None = None
+    ntfy_topic: str | None = None
+    ntfy_token: str | None = None
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None
 
     @property
     def cookies_dir(self) -> Path:
         return self.config_dir / "cookies"
+
+    @property
+    def watch_cookies_dir(self) -> Path:
+        """Cookies used only by profile watch; downloads never read them."""
+        return self.cookies_dir / "watch"
 
     @property
     def tmp_dir(self) -> Path:
@@ -88,6 +106,7 @@ class Settings:
             self.platform_dir("facebook"),
             self.platform_dir("youtube"),
             self.cookies_dir,
+            self.watch_cookies_dir,
             self.tmp_dir,
         ):
             directory.mkdir(parents=True, exist_ok=True)
@@ -107,4 +126,11 @@ def load_settings() -> Settings:
         max_video_height=_parse_int(os.getenv("MAX_VIDEO_HEIGHT"), 0, minimum=0),
         transcode_if_needed=_parse_bool(os.getenv("TRANSCODE_IF_NEEDED"), True),
         log_level=(os.getenv("LOG_LEVEL") or "INFO").strip().upper(),
+        watch_enabled=_parse_bool(os.getenv("WATCH_ENABLED"), True),
+        watch_interval_minutes=_parse_int(os.getenv("WATCH_INTERVAL_MINUTES"), 45, minimum=15),
+        ntfy_url=(_parse_text(os.getenv("NTFY_URL")) or "").rstrip("/") or None,
+        ntfy_topic=_parse_text(os.getenv("NTFY_TOPIC")),
+        ntfy_token=_parse_text(os.getenv("NTFY_TOKEN")),
+        telegram_bot_token=_parse_text(os.getenv("TELEGRAM_BOT_TOKEN")),
+        telegram_chat_id=_parse_text(os.getenv("TELEGRAM_CHAT_ID")),
     )

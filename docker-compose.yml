@@ -20,6 +20,13 @@ services:
       - MAX_VIDEO_HEIGHT=${MAX_VIDEO_HEIGHT:-0}
       - TRANSCODE_IF_NEEDED=${TRANSCODE_IF_NEEDED:-true}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - WATCH_ENABLED=${WATCH_ENABLED:-true}
+      - WATCH_INTERVAL_MINUTES=${WATCH_INTERVAL_MINUTES:-45}
+      - NTFY_URL=${NTFY_URL:-}
+      - NTFY_TOPIC=${NTFY_TOPIC:-}
+      - NTFY_TOKEN=${NTFY_TOKEN:-}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
     volumes:
       - ${DOWNLOADS_HOST_DIR:-./downloads}:/app/downloads
       # Baska disklere indirme (README: "Başka disklere indirme"):

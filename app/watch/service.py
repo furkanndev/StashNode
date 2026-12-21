@@ -1,0 +1,348 @@
+"""The profile watch loop: checks feeds, records new items and sends notifications."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import random
+from collections import OrderedDict
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Awaitable, Callable, Literal
+
+from app.config import Settings
+from app.downloader import find_cookie_file
+from app.watch.detect import SUMMARY_THRESHOLD, FeedEntry, classify, next_check_at
+from app.watch.fetch import FeedFetchError, Fetcher
+from app.watch.notify import (
+    Channel,
+    Notification,
+    auth_notification,
+    auth_recovered_notification,
+    deliver,
+    failing_notification,
+    item_notification,
+    recovered_notification,
+    summary_notification,
+    test_notification,
+)
+from app.watch.profiles import Platform, feed_requires_cookie, parse_profile_url
+from app.watch.store import Feed, NewItem, Profile, WatchStore
+
+logger = logging.getLogger("stashnode.watch")
+
+FeedStatus = Literal["paused", "login_required", "error", "waiting", "ok"]
+
+STARTUP_DELAY = timedelta(seconds=120)
+MANUAL_CHECK_GAP = timedelta(minutes=2)
+PENDING_TTL = timedelta(hours=24)
+PRUNE_EVERY = timedelta(hours=1)
+FAILURES_BEFORE_ALERT = 3
+GAP_SECONDS = (20.0, 60.0)
+MAX_IDLE_SECONDS = 60.0
+WATCHED_PLATFORMS: tuple[Platform, ...] = ("instagram", "x", "tiktok")
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(value: datetime) -> str:
+    return value.isoformat(timespec="seconds")
+
+
+def _new_item(entry: FeedEntry) -> NewItem:
+    return NewItem(
+        key=entry.key,
+        kind=entry.kind,
+        url=entry.url,
+        caption=entry.caption,
+        thumbnail=entry.thumbnail,
+        item_date=_iso(entry.date) if entry.date else None,
+    )
+
+
+class WatchService:
+    def __init__(
+        self,
+        settings: Settings,
+        store: WatchStore,
+        fetcher: Fetcher,
+        channels: list[Channel],
+        *,
+        clock: Callable[[], datetime] = _utcnow,
+        rand: random.Random | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        self.settings = settings
+        self.store = store
+        self.fetcher = fetcher
+        self.channels = channels
+        self._clock = clock
+        self._rand = rand or random.Random()
+        self._sleep = sleep
+        self._wake = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+        self._manual: dict[int, datetime] = {}
+        self._last_prune: datetime | None = None
+
+    # Public state
+
+    @property
+    def enabled(self) -> bool:
+        return self.settings.watch_enabled
+
+    @property
+    def channel_names(self) -> list[str]:
+        return [channel.name for channel in self.channels]
+
+    def cookie_file(self, platform: Platform) -> Path | None:
+        return find_cookie_file(platform, self.settings.watch_cookies_dir)
+
+    def cookie_status(self) -> dict[str, bool]:
+        return {platform: self.cookie_file(platform) is not None for platform in WATCHED_PLATFORMS}
+
+    def feed_status(self, feed: Feed, paused: bool) -> FeedStatus:
+        if paused:
+            return "paused"
+        if feed.needs_login:
+            return "login_required"
+        if feed.failures > 0:
+            return "error"
+        if not feed.baseline_done:
+            return "waiting"
+        return "ok"
+
+    # Lifecycle
+
+    async def start(self) -> None:
+        if not self.enabled or (self._task is not None and not self._task.done()):
+            return
+        # A restart should not fire every check at once.
+        self.store.delay_feeds_until(_iso(self._clock() + STARTUP_DELAY))
+        self._task = asyncio.create_task(self._loop(), name="stashnode-watch")
+
+    async def stop(self) -> None:
+        if self._task is None:
+            return
+        self._task.cancel()
+        try:
+            await self._task
+        except asyncio.CancelledError:
+            pass
+        self._task = None
+
+    async def _loop(self) -> None:
+        while True:
+            try:
+                await self.run_due_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Profile watch round failed")
+            timeout = MAX_IDLE_SECONDS
+            next_due = self.store.next_due_at()
+            if next_due is not None:
+                wait = (datetime.fromisoformat(next_due) - self._clock()).total_seconds()
+                timeout = min(MAX_IDLE_SECONDS, max(1.0, wait))
+            try:
+                await asyncio.wait_for(self._wake.wait(), timeout=timeout)
+            except asyncio.TimeoutError:
+                pass
+            self._wake.clear()
+
+    # Commands
+
+    def add_profile(self, raw_url: str) -> Profile:
+        profile = self.store.add_profile(parse_profile_url(raw_url), _iso(self._clock()))
+        self._wake.set()
+        return profile
+
+    def request_check(self, profile_id: int) -> bool:
+        now = self._clock()
+        last = self._manual.get(profile_id)
+        if last is not None and now - last < MANUAL_CHECK_GAP:
+            return False
+        self._manual[profile_id] = now
+        self.store.reschedule_profile(profile_id, _iso(now))
+        self._wake.set()
+        return True
+
+    def send_test(self) -> dict[str, str | None]:
+        return deliver(self.channels, test_notification())
+
+    # One round
+
+    async def run_due_once(self) -> None:
+        due = self.store.due_feeds(_iso(self._clock()))
+        for index, feed in enumerate(due):
+            if index:
+                await self._sleep(self._rand.uniform(*GAP_SECONDS))
+            current = self.store.get_feed(feed.id)
+            profile = self.store.get_profile(feed.profile_id)
+            if current is None or profile is None or profile.paused:
+                continue
+            await self.check_feed(current)
+        await self.deliver_pending()
+        now = self._clock()
+        if self._last_prune is None or now - self._last_prune >= PRUNE_EVERY:
+            self.store.prune(now)
+            self._last_prune = now
+
+    async def check_feed(self, feed: Feed) -> None:
+        profile = self.store.get_profile(feed.profile_id)
+        if profile is None:
+            return
+        now = self._clock()
+        cookie = self.cookie_file(feed.platform)
+
+        if feed_requires_cookie(feed.platform, feed.kind):
+            if cookie is None:
+                self._save_needs_login(feed, now)
+                return
+            try:
+                entries = await self._fetch(feed, cookie)
+            except FeedFetchError as exc:
+                await self._failed(feed, profile, exc, now)
+                return
+        else:
+            try:
+                entries = await self._fetch(feed, None)
+            except FeedFetchError as exc:
+                if not exc.auth:
+                    await self._failed(feed, profile, exc, now)
+                    return
+                if cookie is None:
+                    self._save_needs_login(feed, now)
+                    return
+                try:
+                    entries = await self._fetch(feed, cookie)
+                except FeedFetchError as retry_exc:
+                    await self._failed(feed, profile, retry_exc, now)
+                    return
+
+        await self._succeeded(feed, profile, entries, now)
+
+    async def _fetch(self, feed: Feed, cookie: Path | None) -> list[FeedEntry]:
+        try:
+            return await asyncio.to_thread(self.fetcher, feed.platform, feed.username, feed.kind, cookie)
+        except FeedFetchError:
+            raise
+        except Exception as exc:
+            logger.exception("Unexpected error checking %s/%s %s", feed.platform, feed.username, feed.kind)
+            raise FeedFetchError(str(exc) or exc.__class__.__name__, auth=False) from exc
+
+    def _save_needs_login(self, feed: Feed, now: datetime) -> None:
+        self.store.save_check(
+            feed.id,
+            now=_iso(now),
+            next_check_at=_iso(next_check_at(now, self.settings.watch_interval_minutes, 0, self._rand)),
+            failures=feed.failures,
+            last_error=feed.last_error,
+            last_error_auth=feed.last_error_auth,
+            needs_login=True,
+            error_notified=feed.error_notified,
+            baseline_done=feed.baseline_done,
+            success=False,
+        )
+
+    def _other_auth_alerts(self, platform: Platform, exclude_feed_id: int) -> bool:
+        for profile in self.store.list_profiles():
+            if profile.platform != platform:
+                continue
+            for other in self.store.feeds_of(profile.id):
+                if other.id != exclude_feed_id and other.error_notified and other.last_error_auth:
+                    return True
+        return False
+
+    async def _failed(self, feed: Feed, profile: Profile, exc: FeedFetchError, now: datetime) -> None:
+        failures = feed.failures + 1
+        reason = str(exc)
+        alert: Notification | None = None
+        if failures >= FAILURES_BEFORE_ALERT and not feed.error_notified:
+            if not exc.auth:
+                alert = failing_notification(profile, reason.split(" (Detay:", 1)[0])
+            elif not self._other_auth_alerts(feed.platform, feed.id):
+                alert = auth_notification(feed.platform)
+        saved = self.store.save_check(
+            feed.id,
+            now=_iso(now),
+            next_check_at=_iso(next_check_at(now, self.settings.watch_interval_minutes, failures, self._rand)),
+            failures=failures,
+            last_error=reason,
+            last_error_auth=exc.auth,
+            needs_login=False,
+            # Marked even when the alert itself fails, so it is not repeated every round.
+            error_notified=feed.error_notified or failures >= FAILURES_BEFORE_ALERT,
+            baseline_done=feed.baseline_done,
+            success=False,
+        )
+        logger.warning("Watch check failed (%d): %s/%s %s: %s", failures, feed.platform, feed.username, feed.kind, reason)
+        if saved is not None and alert is not None:
+            await self._send(alert)
+
+    async def _succeeded(self, feed: Feed, profile: Profile, entries: list[FeedEntry], now: datetime) -> None:
+        result = classify(
+            entries,
+            self.store.known_keys(profile.id, feed.kind),
+            baseline_done=feed.baseline_done,
+            added_at=datetime.fromisoformat(feed.profile_added_at),
+        )
+        stamp = _iso(now)
+        self.store.add_items(profile.id, [_new_item(e) for e in result.silent], "silent", stamp)
+        self.store.add_items(
+            profile.id, [_new_item(e) for e in result.new], "pending" if self.channels else "logged", stamp
+        )
+        saved = self.store.save_check(
+            feed.id,
+            now=stamp,
+            next_check_at=_iso(next_check_at(now, self.settings.watch_interval_minutes, 0, self._rand)),
+            failures=0,
+            last_error=None,
+            last_error_auth=False,
+            needs_login=False,
+            error_notified=False,
+            baseline_done=True,
+            success=True,
+        )
+        if saved is None or not feed.error_notified:
+            return
+        if not feed.last_error_auth:
+            await self._send(recovered_notification(profile))
+        elif not self._other_auth_alerts(feed.platform, feed.id):
+            await self._send(auth_recovered_notification(feed.platform))
+
+    async def _send(self, notification: Notification) -> bool:
+        if not self.channels:
+            return False
+        results = await asyncio.to_thread(deliver, self.channels, notification)
+        return any(error is None for error in results.values())
+
+    async def deliver_pending(self) -> None:
+        pending = self.store.pending_items()
+        if not pending:
+            return
+        now = self._clock()
+        expired = [i.id for i in pending if datetime.fromisoformat(i.first_seen_at) < now - PENDING_TTL]
+        if expired:
+            logger.info("Dropping %d watch notification(s) older than 24 hours", len(expired))
+            self.store.set_state(expired, "dropped", None)
+        live = [i for i in pending if i.id not in set(expired)]
+        if not self.channels:
+            self.store.set_state([i.id for i in live], "logged", None)
+            return
+
+        groups: OrderedDict[tuple[int, str], list] = OrderedDict()
+        for item in live:
+            groups.setdefault((item.profile_id, item.kind), []).append(item)
+        for (profile_id, kind), items in groups.items():
+            profile = self.store.get_profile(profile_id)
+            if profile is None:
+                continue
+            if len(items) > SUMMARY_THRESHOLD:
+                if await self._send(summary_notification(profile, kind, len(items))):
+                    self.store.set_state([i.id for i in items], "notified", _iso(self._clock()))
+                continue
+            for item in items:
+                if await self._send(item_notification(profile, item)):
+                    self.store.set_state([item.id], "notified", _iso(self._clock()))

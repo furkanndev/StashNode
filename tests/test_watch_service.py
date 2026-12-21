@@ -1,0 +1,335 @@
+"""WatchService: checks, delivery, error alerts and scheduling."""
+
+import asyncio
+import random
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from app.config import Settings
+from app.watch.detect import FeedEntry
+from app.watch.fetch import FeedFetchError
+from app.watch.notify import NotifyError
+from app.watch.service import WatchService
+from app.watch.store import WatchStore
+
+START = datetime(2026, 12, 22, 10, tzinfo=timezone.utc)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = START
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **kwargs) -> None:
+        self.now += timedelta(**kwargs)
+
+
+class FakeChannel:
+    def __init__(self, name: str = "ntfy", fail: bool = False) -> None:
+        self.name, self.fail, self.sent = name, fail, []
+
+    def send(self, notification) -> None:
+        if self.fail:
+            raise NotifyError("down")
+        self.sent.append(notification)
+
+    @property
+    def bodies(self) -> list[str]:
+        return [n.body for n in self.sent]
+
+
+class FakeFetcher:
+    """Answers by (platform, user, kind, cookie_used); a callable answer is called first."""
+
+    def __init__(self) -> None:
+        self.answers: dict = {}
+        self.calls: list[tuple] = []
+
+    def set(self, platform, user, kind, answer, *, cookie: bool = False) -> None:
+        self.answers[(platform, user, kind, cookie)] = answer
+
+    def __call__(self, platform, user, kind, cookie_file):
+        key = (platform, user, kind, cookie_file is not None)
+        self.calls.append(key)
+        answer = self.answers.get(key, [])
+        if callable(answer):
+            answer = answer()
+        if isinstance(answer, Exception):
+            raise answer
+        return list(answer)
+
+
+def entry(key: str, kind: str = "posts", hours_after_start: float = 1) -> FeedEntry:
+    return FeedEntry(key=key, kind=kind, url=f"https://e/{key}", caption=None, thumbnail=None,
+                     date=START + timedelta(hours=hours_after_start))
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+async def no_sleep(_seconds: float) -> None:
+    return None
+
+
+@pytest.fixture
+def env(tmp_path: Path):
+    settings = Settings(downloads_dir=tmp_path / "d", config_dir=tmp_path / "c", data_dir=tmp_path / "x")
+    settings.ensure_directories()
+    store = WatchStore(settings.db_path)
+    clock, fetcher, channel = Clock(), FakeFetcher(), FakeChannel()
+
+    def make(channels=None) -> WatchService:
+        return WatchService(settings, store, fetcher, [channel] if channels is None else channels,
+                            clock=clock, rand=random.Random(1), sleep=no_sleep)
+
+    class Env:
+        pass
+
+    e = Env()
+    e.settings, e.store, e.clock, e.fetcher, e.channel, e.make = settings, store, clock, fetcher, channel, make
+    e.svc = make()
+
+    def cookie(platform: str) -> None:
+        (settings.watch_cookies_dir / f"{platform}.txt").write_text("# Netscape HTTP Cookie File\nx", encoding="utf-8")
+
+    e.cookie = cookie
+    yield e
+    store.close()
+
+
+def later(env, hours: float = 1) -> None:
+    env.clock.advance(hours=hours)
+
+
+def test_baseline_sends_nothing(env) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    env.fetcher.set("tiktok", "zeynep", "posts", [entry("posts:1"), entry("posts:2")])
+    run(env.svc.run_due_once())
+    assert env.channel.sent == []
+    assert all(f.baseline_done for f in env.store.feeds_of(p.id))
+    assert env.store.known_keys(p.id, "posts") == {"posts:1", "posts:2"}
+
+
+def test_new_post_notified_once(env) -> None:
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    env.fetcher.set("tiktok", "zeynep", "posts", [entry("posts:1")])
+    run(env.svc.run_due_once())
+    env.fetcher.set("tiktok", "zeynep", "posts", [entry("posts:2", hours_after_start=2), entry("posts:1")])
+    later(env)
+    run(env.svc.run_due_once())
+    later(env)
+    run(env.svc.run_due_once())
+    assert [n.title for n in env.channel.sent] == ["@zeynep · TikTok"]
+    assert env.channel.sent[0].click_url == "https://e/posts:2"
+
+
+def test_more_than_three_new_items_one_summary(env) -> None:
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+    env.fetcher.set("tiktok", "zeynep", "stories", [entry(f"stories:{n}", "stories", 2) for n in range(5)])
+    later(env)
+    run(env.svc.run_due_once())
+    assert env.channel.bodies == ["5 yeni story"]
+
+
+def test_three_new_items_sent_one_by_one(env) -> None:
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+    env.fetcher.set("tiktok", "zeynep", "posts", [entry(f"posts:{n}", hours_after_start=2) for n in range(3)])
+    later(env)
+    run(env.svc.run_due_once())
+    assert len(env.channel.sent) == 3
+
+
+def test_missing_required_cookie_skips_fetch_and_marks_login(env) -> None:
+    p = env.svc.add_profile("https://www.instagram.com/ayse/")
+    run(env.svc.run_due_once())
+    assert ("instagram", "ayse", "stories", False) not in env.fetcher.calls
+    assert ("instagram", "ayse", "stories", True) not in env.fetcher.calls
+    stories = [f for f in env.store.feeds_of(p.id) if f.kind == "stories"][0]
+    assert stories.needs_login and stories.failures == 0
+    assert env.svc.feed_status(stories, paused=False) == "login_required"
+    posts = [f for f in env.store.feeds_of(p.id) if f.kind == "posts"][0]
+    assert env.svc.feed_status(posts, paused=False) == "ok"
+
+
+def test_required_cookie_used_when_present(env) -> None:
+    env.cookie("x")
+    env.svc.add_profile("https://x.com/mehmet")
+    run(env.svc.run_due_once())
+    assert env.fetcher.calls == [("x", "mehmet", "posts", True)]
+
+
+def test_optional_cookie_retry_on_auth(env) -> None:
+    env.cookie("instagram")
+    p = env.svc.add_profile("https://www.instagram.com/ayse/")
+    env.fetcher.set("instagram", "ayse", "posts", FeedFetchError("login required", auth=True))
+    env.fetcher.set("instagram", "ayse", "posts", [entry("posts:1")], cookie=True)
+    run(env.svc.run_due_once())
+    assert env.fetcher.calls[:2] == [("instagram", "ayse", "posts", False), ("instagram", "ayse", "posts", True)]
+    assert env.store.known_keys(p.id, "posts") == {"posts:1"}
+
+
+def test_auth_without_cookie_sets_needs_login_not_failure(env) -> None:
+    p = env.svc.add_profile("https://www.instagram.com/ayse/")
+    env.fetcher.set("instagram", "ayse", "posts", FeedFetchError("login required", auth=True))
+    for _ in range(4):
+        run(env.svc.run_due_once())
+        later(env)
+    posts = [f for f in env.store.feeds_of(p.id) if f.kind == "posts"][0]
+    assert posts.needs_login and posts.failures == 0 and not posts.baseline_done
+    assert env.channel.sent == []
+
+
+def test_third_failure_notifies_once_then_recovers(env) -> None:
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    env.fetcher.set("tiktok", "zeynep", "posts", FeedFetchError("profil bulunamadı", auth=False))
+    for _ in range(4):
+        run(env.svc.run_due_once())
+        later(env, 7)
+    assert env.channel.bodies == ["@zeynep (TikTok) kontrol edilemiyor: profil bulunamadı"]
+    env.fetcher.set("tiktok", "zeynep", "posts", [])
+    run(env.svc.run_due_once())
+    assert env.channel.bodies[-1] == "@zeynep (TikTok) tekrar çalışıyor"
+
+
+def test_auth_failures_one_alert_per_platform(env) -> None:
+    env.cookie("x")
+    env.svc.add_profile("https://x.com/a")
+    env.svc.add_profile("https://x.com/b")
+    for user in ("a", "b"):
+        env.fetcher.set("x", user, "posts", FeedFetchError("HTTP 401 unauthorized", auth=True), cookie=True)
+    for _ in range(4):
+        run(env.svc.run_due_once())
+        later(env, 7)
+    assert env.channel.bodies == ["X cookie'si geçersiz olabilir: config/cookies/watch/x.txt"]
+    env.fetcher.set("x", "a", "posts", [], cookie=True)
+    run(env.svc.run_due_once())
+    assert len(env.channel.sent) == 1  # b is still failing
+    env.fetcher.set("x", "b", "posts", [], cookie=True)
+    later(env, 7)
+    run(env.svc.run_due_once())
+    assert env.channel.bodies[-1] == "X cookie'si yeniden çalışıyor"
+
+
+def test_channel_failure_keeps_pending_then_delivers(env) -> None:
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+    env.channel.fail = True
+    env.fetcher.set("tiktok", "zeynep", "posts", [entry("posts:9", hours_after_start=2)])
+    later(env)
+    run(env.svc.run_due_once())
+    assert [i.key for i in env.store.pending_items()] == ["posts:9"]
+    env.channel.fail = False
+    run(env.svc.deliver_pending())
+    assert env.store.pending_items() == [] and len(env.channel.sent) == 1
+
+
+def test_one_channel_enough(env) -> None:
+    good = FakeChannel("telegram")
+    svc = env.make([FakeChannel("ntfy", fail=True), good])
+    svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(svc.run_due_once())
+    env.fetcher.set("tiktok", "zeynep", "posts", [entry("posts:9", hours_after_start=2)])
+    later(env)
+    run(svc.run_due_once())
+    assert env.store.pending_items() == [] and len(good.sent) == 1
+
+
+def test_pending_dropped_after_24h(env) -> None:
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+    env.channel.fail = True
+    env.fetcher.set("tiktok", "zeynep", "posts", [entry("posts:9", hours_after_start=2)])
+    later(env)
+    run(env.svc.run_due_once())
+    env.channel.fail = False
+    later(env, 25)
+    run(env.svc.deliver_pending())
+    assert env.store.pending_items() == [] and env.channel.sent == []
+
+
+def test_no_channels_items_logged_not_pending(env) -> None:
+    svc = env.make([])
+    p = svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(svc.run_due_once())
+    env.fetcher.set("tiktok", "zeynep", "posts", [entry("posts:9", hours_after_start=2)])
+    later(env)
+    run(svc.run_due_once())
+    assert env.store.pending_items() == []
+    assert [(i.key, i.state) for i in env.store.recent_items(p.id, 20)] == [("posts:9", "logged")]
+
+
+def test_profile_deleted_during_check_is_ignored(env) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+
+    def delete_then_answer():
+        env.store.delete_profile(p.id)
+        return [entry("posts:9", hours_after_start=2)]
+
+    env.fetcher.set("tiktok", "zeynep", "posts", delete_then_answer)
+    later(env)
+    run(env.svc.run_due_once())
+    assert env.channel.sent == [] and env.store.pending_items() == []
+
+
+def test_paused_profile_not_checked(env) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    env.store.set_paused(p.id, True)
+    run(env.svc.run_due_once())
+    assert env.fetcher.calls == []
+
+
+def test_request_check_rate_limited_2_minutes(env) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+    assert env.svc.request_check(p.id) is True
+    assert len(env.store.due_feeds(env.clock().isoformat(timespec="seconds"))) == 2
+    env.clock.advance(seconds=90)
+    assert env.svc.request_check(p.id) is False
+    env.clock.advance(seconds=31)
+    assert env.svc.request_check(p.id) is True
+
+
+def test_start_delays_existing_feeds_120s(env) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+
+    async def go():
+        await env.svc.start()
+        await env.svc.stop()
+
+    run(go())
+    expected = (START + timedelta(seconds=120)).isoformat(timespec="seconds")
+    assert {f.next_check_at for f in env.store.feeds_of(p.id)} == {expected}
+
+
+def test_start_does_nothing_when_disabled(env, tmp_path) -> None:
+    from dataclasses import replace
+
+    svc = WatchService(replace(env.settings, watch_enabled=False), env.store, env.fetcher, [], clock=env.clock)
+    p = svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(svc.start())
+    assert {f.next_check_at for f in env.store.feeds_of(p.id)} == {START.isoformat(timespec="seconds")}
+
+
+def test_backoff_schedule_after_failures(env) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    env.fetcher.set("tiktok", "zeynep", "posts", FeedFetchError("boom", auth=False))
+    run(env.svc.run_due_once())
+    posts = [f for f in env.store.feeds_of(p.id) if f.kind == "posts"][0]
+    assert posts.failures == 1
+    assert posts.next_check_at == (START + timedelta(minutes=90)).isoformat(timespec="seconds")
+    assert env.svc.feed_status(posts, paused=False) == "error"
+    assert env.svc.feed_status(posts, paused=True) == "paused"
+
+
+def test_send_test_reports_channels(env) -> None:
+    svc = env.make([FakeChannel("ntfy"), FakeChannel("telegram", fail=True)])
+    results = svc.send_test()
+    assert results["ntfy"] is None and results["telegram"]

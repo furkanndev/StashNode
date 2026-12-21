@@ -66,3 +66,8 @@ def test_backoff_doubles_and_caps_at_6h() -> None:
     assert next_check_at(NOW, 45, 1, random.Random(0)) - NOW == timedelta(minutes=90)
     assert next_check_at(NOW, 45, 2, random.Random(0)) - NOW == timedelta(minutes=180)
     assert next_check_at(NOW, 45, 5, random.Random(0)) - NOW == timedelta(hours=6)
+
+
+def test_backoff_does_not_overflow_after_many_failures() -> None:
+    for failures in (35, 40, 1000):
+        assert next_check_at(NOW, 45, failures, random.Random(0)) - NOW == timedelta(hours=6)

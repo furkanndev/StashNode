@@ -102,3 +102,56 @@ def test_failure_classification() -> None:
     err = classify_failure("x", "posts", "HTTP 429 rate-limit", used_cookie=True)
     assert err is not None and err.auth is True
     assert len(classify_failure("tiktok", "posts", "x" * 500, used_cookie=False).args[0]) == 300
+
+
+def test_list_job_collects_text_only_tweets() -> None:
+    from app.watch.fetch import _ListJob
+
+    job = _ListJob.__new__(_ListJob)
+    job._collected = []
+    job.handle_directory({"tweet_id": 8, "content": "yalnız metin", "date": DATE})
+    job.handle_directory({"tweet_id": 7, "content": "foto", "date": DATE})
+    job.handle_url("https://pbs/7.jpg", {"tweet_id": 7, "content": "foto", "date": DATE, "extension": "jpg"})
+    entries = entries_from_kwdicts("x", "mehmet", "posts", job._collected)
+    assert [(e.key, e.caption, e.thumbnail) for e in entries] == [
+        ("posts:8", "yalnız metin", None),
+        ("posts:7", "foto", "https://pbs/7.jpg"),
+    ]
+
+
+def test_null_datetime_means_no_date() -> None:
+    import gallery_dl.dt
+
+    [e] = entries_from_kwdicts("x", "m", "posts", [{"tweet_id": 1, "date": gallery_dl.dt.NONE}])
+    assert e.date is None
+
+
+def test_failed_listing_followed_by_empty_marker_is_an_error() -> None:
+    from app.watch.fetch import classify_messages
+
+    messages = [
+        "https://www.tiktok.com/@a: failed to retrieve posts page 1",
+        "Could not extract any posts from TikTok user a, try extracting post information using yt-dlp",
+    ]
+    err = classify_messages("tiktok", "posts", messages, used_cookie=False)
+    assert err is not None and "failed to retrieve" in str(err)
+    assert classify_messages("tiktok", "stories", ["https://www.tiktok.com/@a: could not extract any stories for this user"], used_cookie=False) is None
+
+
+def test_fetch_feed_limits_retries_and_waits(monkeypatch, tmp_path) -> None:
+    import gallery_dl.config
+    import gallery_dl.extractor
+
+    import pytest
+    from app.watch.fetch import FeedFetchError, fetch_feed
+
+    seen = {}
+    real_set = gallery_dl.config.set
+    monkeypatch.setattr(gallery_dl.config, "set", lambda path, key, value: (seen.__setitem__((path, key), value), real_set(path, key, value)))
+    monkeypatch.setattr(gallery_dl.extractor, "find", lambda url: None)
+    with pytest.raises(FeedFetchError):
+        fetch_feed("x", "mehmet", "posts", None, cache_path=tmp_path / "c.sqlite3")
+    assert seen[(("extractor",), "retries")] == 1
+    assert seen[(("extractor",), "timeout")] == 20
+    assert seen[(("extractor", "twitter"), "ratelimit")] == "abort"
+    assert gallery_dl.config._config == {}  # cleared for the downloader

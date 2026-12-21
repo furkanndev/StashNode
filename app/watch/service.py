@@ -13,7 +13,7 @@ from typing import Awaitable, Callable, Literal
 from app.config import Settings
 from app.downloader import find_cookie_file
 from app.watch.detect import SUMMARY_THRESHOLD, FeedEntry, classify, next_check_at
-from app.watch.fetch import FeedFetchError, Fetcher
+from app.watch.fetch import FeedFetchError, Fetcher, is_rate_limit
 from app.watch.notify import (
     Channel,
     Notification,
@@ -182,7 +182,14 @@ class WatchService:
             profile = self.store.get_profile(feed.profile_id)
             if current is None or profile is None or profile.paused:
                 continue
-            await self.check_feed(current)
+            try:
+                await self.check_feed(current)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                # One broken feed must not stop the others or be retried in a tight loop.
+                logger.exception("Watch check crashed: %s/%s %s", current.platform, current.username, current.kind)
+                self._postpone(current)
         await self.deliver_pending()
         now = self._clock()
         if self._last_prune is None or now - self._last_prune >= PRUNE_EVERY:
@@ -212,8 +219,16 @@ class WatchService:
                 if not exc.auth:
                     await self._failed(feed, profile, exc, now)
                     return
+                if is_rate_limit(str(exc)):
+                    # Throttled: do not put the cookie's account in front of it.
+                    await self._failed(feed, profile, FeedFetchError(str(exc), auth=False), now)
+                    return
                 if cookie is None:
-                    self._save_needs_login(feed, now)
+                    if feed.last_success_at is not None:
+                        # It worked without a login before, so this is a block, not a missing cookie.
+                        await self._failed(feed, profile, FeedFetchError(str(exc), auth=False), now)
+                    else:
+                        self._save_needs_login(feed, now)
                     return
                 try:
                     entries = await self._fetch(feed, cookie)
@@ -246,6 +261,28 @@ class WatchService:
             success=False,
         )
 
+    def _postpone(self, feed: Feed) -> None:
+        now = self._clock()
+        self.store.save_check(
+            feed.id,
+            now=_iso(now),
+            next_check_at=_iso(next_check_at(now, self.settings.watch_interval_minutes, 0, self._rand)),
+            failures=feed.failures,
+            last_error=feed.last_error,
+            last_error_auth=feed.last_error_auth,
+            needs_login=feed.needs_login,
+            error_notified=feed.error_notified,
+            baseline_done=feed.baseline_done,
+            success=False,
+        )
+
+    def _sibling_alerted(self, feed: Feed) -> bool:
+        """Another feed of the same account already sent its (non-cookie) failure alert."""
+        return any(
+            other.id != feed.id and other.error_notified and not other.last_error_auth
+            for other in self.store.feeds_of(feed.profile_id)
+        )
+
     def _other_auth_alerts(self, platform: Platform, exclude_feed_id: int) -> bool:
         for profile in self.store.list_profiles():
             if profile.platform != platform:
@@ -261,7 +298,8 @@ class WatchService:
         alert: Notification | None = None
         if failures >= FAILURES_BEFORE_ALERT and not feed.error_notified:
             if not exc.auth:
-                alert = failing_notification(profile, reason.split(" (Detay:", 1)[0])
+                if not self._sibling_alerted(feed):
+                    alert = failing_notification(profile, reason.split(" (Detay:", 1)[0])
             elif not self._other_auth_alerts(feed.platform, feed.id):
                 alert = auth_notification(feed.platform)
         saved = self.store.save_check(
@@ -308,7 +346,8 @@ class WatchService:
         if saved is None or not feed.error_notified:
             return
         if not feed.last_error_auth:
-            await self._send(recovered_notification(profile))
+            if not self._sibling_alerted(feed):
+                await self._send(recovered_notification(profile))
         elif not self._other_auth_alerts(feed.platform, feed.id):
             await self._send(auth_recovered_notification(feed.platform))
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -40,6 +41,12 @@ class FeedFetchError(Exception):
 
 
 _EMPTY_FEED_MARKERS = ("could not extract any",)
+_RATE_LIMIT_MARKERS = ("429", "rate-limit", "rate limit", "too many requests")
+
+
+def is_rate_limit(message: str) -> bool:
+    lowered = message.lower()
+    return any(marker in lowered for marker in _RATE_LIMIT_MARKERS)
 
 
 def classify_failure(platform: Platform, kind: FeedKind, message: str, *, used_cookie: bool) -> FeedFetchError | None:
@@ -51,6 +58,20 @@ def classify_failure(platform: Platform, kind: FeedKind, message: str, *, used_c
     if platform == "instagram" and not used_cookie and "could not be found" in lowered:
         auth = True  # logged out, Instagram hides profiles that exist
     return FeedFetchError(message[:300], auth=auth)
+
+
+def classify_messages(
+    platform: Platform, kind: FeedKind, messages: list[str], *, used_cookie: bool
+) -> FeedFetchError | None:
+    """Like classify_failure for every message logged by a run that listed nothing.
+
+    The feed is empty only when every message says so: TikTok logs "could not extract any posts"
+    after a page it failed to fetch, and that is an error.
+    """
+    real = [m for m in messages if not any(marker in m.lower() for marker in _EMPTY_FEED_MARKERS)]
+    if not real:
+        return None
+    return classify_failure(platform, kind, real[0], used_cookie=used_cookie)
 
 
 def _text(value: Any) -> str | None:
@@ -99,6 +120,8 @@ def entries_from_kwdicts(
             continue
         key = f"{kind}:{item_id}"
         if key in entries:
+            if entries[key].thumbnail is None and (thumbnail := _thumbnail(platform, kw)):
+                entries[key] = replace(entries[key], thumbnail=thumbnail)
             continue
         date = kw.get("date")
         entries[key] = FeedEntry(
@@ -107,7 +130,8 @@ def entries_from_kwdicts(
             url=_entry_url(platform, username, kind, item_id, kw),
             caption=None if kind == "stories" else _text(kw.get("description") or kw.get("content") or kw.get("desc")),
             thumbnail=_thumbnail(platform, kw),
-            date=as_utc(date) if isinstance(date, datetime) else None,
+            # gallery-dl's "no date" is a falsy NullDatetime(1, 1, 1).
+            date=as_utc(date) if isinstance(date, datetime) and date else None,
         )
     return list(entries.values())
 
@@ -144,6 +168,10 @@ class _ListJob(gallery_dl.job.Job):
     def handle_url(self, url: str, kwdict: dict[str, Any]) -> None:
         self._collected.append({**kwdict, "_url": url})
 
+    def handle_directory(self, kwdict: dict[str, Any]) -> None:
+        # A text-only tweet comes as a directory with no file.
+        self._collected.append(dict(kwdict))
+
     def handle_queue(self, url: str, kwdict: dict[str, Any]) -> None:
         pass
 
@@ -166,6 +194,11 @@ def fetch_feed(
             gallery_dl.config.set(("output",), "mode", "null")
             gallery_dl.config.set(("extractor",), "post-range", f"1-{FETCH_LIMIT}")
             gallery_dl.config.set(("extractor",), "cookies-update", False)
+            # Watch holds the lock downloads need: fail fast and let its own backoff retry.
+            gallery_dl.config.set(("extractor",), "retries", 1)
+            gallery_dl.config.set(("extractor",), "timeout", 20)
+            gallery_dl.config.set(("extractor",), "sleep-429", 5)
+            gallery_dl.config.set(("extractor", "twitter"), "ratelimit", "abort")
             gallery_dl.config.set(("extractor", "instagram"), "user-cache", False)
             gallery_dl.config.set(("extractor", "twitter"), "text-tweets", True)
             gallery_dl.config.set(("extractor", "twitter"), "retweets", False)
@@ -185,8 +218,10 @@ def fetch_feed(
                     extr.initialize()
                     urls = [str(url) for url in extr.posts()]
                 except Exception as exc:
-                    error = classify_failure(platform, kind, str(exc) or exc.__class__.__name__,
-                                             used_cookie=cookie_file is not None)
+                    error = classify_messages(
+                        platform, kind, [*capture.messages, str(exc) or exc.__class__.__name__],
+                        used_cookie=cookie_file is not None,
+                    )
                     if error is not None:
                         raise error from exc
                     urls = []
@@ -205,8 +240,8 @@ def fetch_feed(
     else:
         entries = entries_from_kwdicts(platform, username, kind, collected)
     if not entries and (status or capture.messages):
-        message = capture.messages[-1] if capture.messages else f"gallery-dl durum kodu {status}"
-        error = classify_failure(platform, kind, message, used_cookie=cookie_file is not None)
+        messages = capture.messages or [f"gallery-dl durum kodu {status}"]
+        error = classify_messages(platform, kind, messages, used_cookie=cookie_file is not None)
         if error is not None:
             raise error
     return entries

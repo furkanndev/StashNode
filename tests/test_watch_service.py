@@ -333,3 +333,57 @@ def test_send_test_reports_channels(env) -> None:
     svc = env.make([FakeChannel("ntfy"), FakeChannel("telegram", fail=True)])
     results = svc.send_test()
     assert results["ntfy"] is None and results["telegram"]
+
+
+def test_feed_error_inside_check_is_isolated_and_rescheduled(env, monkeypatch) -> None:
+    a = env.svc.add_profile("https://x.com/a")
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    env.cookie("x")
+    real = env.svc._succeeded
+
+    async def boom(feed, profile, entries, now):
+        if feed.platform == "x":
+            raise RuntimeError("bug")
+        await real(feed, profile, entries, now)
+
+    monkeypatch.setattr(env.svc, "_succeeded", boom)
+    run(env.svc.run_due_once())
+    assert ("tiktok", "zeynep", "posts", False) in env.fetcher.calls
+    [feed] = env.store.feeds_of(a.id)
+    assert feed.next_check_at > START.isoformat(timespec="seconds")
+
+
+def test_two_feed_profile_sends_one_alert_and_one_recovery(env) -> None:
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    for kind in ("posts", "stories"):
+        env.fetcher.set("tiktok", "zeynep", kind, FeedFetchError("profil bulunamadı", auth=False))
+    for _ in range(4):
+        run(env.svc.run_due_once())
+        later(env, 7)
+    assert env.channel.bodies == ["@zeynep (TikTok) kontrol edilemiyor: profil bulunamadı"]
+    for kind in ("posts", "stories"):
+        env.fetcher.set("tiktok", "zeynep", kind, [])
+    run(env.svc.run_due_once())
+    assert env.channel.bodies[1:] == ["@zeynep (TikTok) tekrar çalışıyor"]
+
+
+def test_working_feed_blocked_without_cookie_counts_as_failure(env) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())  # worked once
+    env.fetcher.set("tiktok", "zeynep", "posts", FeedFetchError("HTTP 403 Forbidden", auth=True))
+    for _ in range(4):
+        later(env, 7)
+        run(env.svc.run_due_once())
+    posts = [f for f in env.store.feeds_of(p.id) if f.kind == "posts"][0]
+    assert env.svc.feed_status(posts, paused=False) == "error" and posts.failures == 4
+    assert len(env.channel.sent) == 1 and "kontrol edilemiyor" in env.channel.bodies[0]
+
+
+def test_rate_limit_does_not_retry_with_cookie(env) -> None:
+    env.cookie("instagram")
+    p = env.svc.add_profile("https://www.instagram.com/ayse/")
+    env.fetcher.set("instagram", "ayse", "posts", FeedFetchError("HTTP 429 Too Many Requests", auth=True))
+    run(env.svc.run_due_once())
+    assert ("instagram", "ayse", "posts", True) not in env.fetcher.calls
+    posts = [f for f in env.store.feeds_of(p.id) if f.kind == "posts"][0]
+    assert posts.failures == 1

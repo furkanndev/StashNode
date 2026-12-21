@@ -59,4 +59,5 @@ def next_check_at(now: datetime, interval_minutes: int, failures: int, rand: ran
     interval = timedelta(minutes=interval_minutes)
     if failures <= 0:
         return now + interval * rand.uniform(0.9, 1.1)
-    return now + min(interval * (2**failures), MAX_BACKOFF)
+    # The exponent is capped first: 2**35 intervals no longer fit in a timedelta.
+    return now + min(interval * (2 ** min(failures, 16)), MAX_BACKOFF)

@@ -26,6 +26,11 @@ from app.url_utils import (
     title_filename,
 )
 from app.version import BUILD, VERSION
+from app.watch.api import build_router as build_watch_router
+from app.watch.fetch import Fetcher, make_fetcher
+from app.watch.notify import build_channels
+from app.watch.service import WatchService
+from app.watch.store import WatchStore
 from app.worker import DownloadWorker
 
 
@@ -174,6 +179,8 @@ _HOME_PATH = Path(__file__).resolve().parent / "web" / "index.html"
 def create_app(
     settings: Settings | None = None,
     downloader: VideoDownloader | None = None,
+    watch_fetcher: Fetcher | None = None,
+    watch_channels: list | None = None,
 ) -> FastAPI:
     """Create and configure a FastAPI application instance."""
     active_settings = settings or load_settings()
@@ -194,11 +201,23 @@ def create_app(
         application.state.worker = worker
         application.state.downloader = active_downloader
 
+        watch_store = WatchStore(active_settings.db_path)
+        watch = WatchService(
+            active_settings,
+            watch_store,
+            watch_fetcher or make_fetcher(active_settings.gallery_dl_cache_path),
+            build_channels(active_settings) if watch_channels is None else watch_channels,
+        )
+        application.state.watch = watch
+
         await worker.start()
+        await watch.start()
         try:
             yield
         finally:
+            await watch.stop()
             await worker.stop()
+            watch_store.close()
             repo.close()
 
     application = FastAPI(
@@ -243,6 +262,7 @@ def create_app(
     async def health(request: Request) -> dict[str, object]:
         worker: DownloadWorker = request.app.state.worker
         cfg: Settings = request.app.state.settings
+        watch: WatchService = request.app.state.watch
         return {
             "app": "StashNode",
             "status": "ok",
@@ -253,6 +273,11 @@ def create_app(
             "queue_size": worker.queue_size,
             "auth_enabled": cfg.api_key is not None,
             "cookies": get_cookie_status(cfg.cookies_dir),
+            "watch": {
+                "enabled": watch.enabled,
+                "profiles": len(watch.store.list_profiles()),
+                "channels": watch.channel_names,
+            },
         }
 
     @application.post(
@@ -476,6 +501,8 @@ def create_app(
         if job is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="İş kaydı bulunamadı.")
         return JobResponse.from_record(job)
+
+    application.include_router(build_watch_router(_require_api_key))
 
     return application
 

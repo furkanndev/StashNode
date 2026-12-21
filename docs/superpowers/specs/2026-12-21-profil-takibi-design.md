@@ -1,6 +1,6 @@
 # StashNode profil takibi — tasarım
 
-Tarih: 2026-12-21 · Durum: taslak, onay bekliyor
+Tarih: 2026-12-21 · Durum: onay bekliyor (2026-12-22: akış başına durum, ayrı takip cookie klasörü)
 
 ## Amaç
 
@@ -14,7 +14,7 @@ Bu, StashNode içinde **ayrı bir özellik**: indirme yapmaz, indirme kuyruğuna
 - Sunucunun arka planda profillere düzenli aralıklarla bakması.
 - Yeni post ve story için bildirim: ntfy, Telegram ya da ikisi (ayardan).
 - Takip bozulursa (engel, cookie süresi dolması, hesap silinmesi) kullanıcının bunu öğrenmesi.
-- Instagram story ve X için cookie desteği ilk sürümde var; cookie yoksa bu hesaplar "giriş gerekiyor" durumunda bekler.
+- Instagram story ve X için cookie desteği ilk sürümde var; cookie yoksa cookie isteyen akışlar (Instagram story'leri, X tweet'leri) "giriş gerekiyor" durumunda bekler, cookie istemeyenler (Instagram ve TikTok postları) çalışmaya devam eder.
 
 ## Hedef olmayanlar
 
@@ -37,7 +37,7 @@ Bu, StashNode içinde **ayrı bir özellik**: indirme yapmaz, indirme kuyruğuna
 ## Kısıtlar
 
 - **Tek konteyner, az kaynak.** Yeni ağır bağımlılık yok. Bildirim HTTP istekleri standart kütüphaneyle (`urllib.request`) yapılabilir.
-- **Hesap güvenliği.** Kullanıcının kararı: ana Instagram hesabının oturumu sunucuya konmaz (`config/cookies/` bugün bilerek boş). Instagram story ve X takibi için **ikincil bir hesabın** cookie'si kullanılır; README bunu açıkça söyler. Takip, indirmeyle aynı cookie dosyalarını (`instagram.txt`, `x.txt`, `tiktok.txt`) kullanır.
+- **Hesap güvenliği.** Kullanıcının kararı: ana Instagram hesabının oturumu sunucuya konmaz (`config/cookies/` bugün bilerek boş). Instagram story ve X takibi için **ikincil bir hesabın** cookie'si kullanılır; README bunu açıkça söyler. **Takibin kendi cookie klasörü vardır: `config/cookies/watch/`** (`instagram.txt`, `x.txt`, `tiktok.txt`). Kullanıcının kararı: indirmeler bu dosyaları hiç görmez, takip de indirmelerin `config/cookies/` dosyalarını kullanmaz. Sebep: indirici, `config/cookies/instagram.txt` varken Instagram postlarını girişli yoldan indiriyor; takip için konan bir dosyanın Kestirme, web sayfası ve eklenti indirmelerini sessizce değiştirmemesi gerekiyor. Aynı hesabı iki yerde de kullanmak isteyen, dosyayı iki klasöre de koyar. Dosya adları ve sıcak yenileme (dosya değişince yeniden başlatmadan algılanması) indirmelerdekiyle aynıdır.
 - **gallery-dl paylaşılan durum kullanıyor.** İndirici gallery-dl'in global ayarlarını her işte temizleyip yeniden kuruyor ve bunu `_GALLERY_DL_LOCK` ile koruyor (`app/downloader.py`). Takip de gallery-dl kullanacağı için **aynı kilidi** almak zorunda; yoksa iki iş birbirinin ayarlarını bozar. Sonuç: uzun bir indirme sürerken kontrol bekler. Bu kabul edildi.
 - **Kurulu sürümler:** gallery-dl 1.32.21, yt-dlp 2026.11.23. Gerekli çıkarıcılar mevcut: Instagram `posts`, `stories`; X `tweets`; TikTok `posts`, `stories`.
 - **Arayüz iki dilli.** Web sayfasındaki her metin `lang="tr"` / `lang="en"` çiftiyle yazılır.
@@ -68,7 +68,8 @@ Bildirim: ntfy ✓  Telegram ✗  [Test bildirimi gönder]
 
 @ayse · Instagram      Son kontrol 12 dk önce · Son bulunan: story, 2 sa önce
                        [Şimdi kontrol et] [Duraklat] [Sil]   ▸ son bulunanlar
-@mehmet · X            Giriş gerekiyor: config/cookies/x.txt yok
+@can · Instagram       Postlar ✓ 30 dk önce · Story'ler: giriş gerekiyor (watch/instagram.txt yok)
+@mehmet · X            Giriş gerekiyor: config/cookies/watch/x.txt yok
 @zeynep · TikTok       Hata (3 kez): profil bulunamadı      [Şimdi kontrol et] ...
 ```
 
@@ -79,17 +80,19 @@ Bildirim: ntfy ✓  Telegram ✗  [Test bildirimi gönder]
 
 - Kabul edilen girdiler: `instagram.com/<kullanıcı>`, `x.com/<kullanıcı>` ve `twitter.com/<kullanıcı>`, `tiktok.com/@<kullanıcı>`; başında `www.`/`m.` ve sonunda `/`, `?…` olabilir. Post, reel veya story linki gelirse "Profil linki girin" hatası döner.
 - Kullanıcı adı küçük harfe çevrilip saklanır. Aynı platformda aynı hesap ikinci kez eklenemez.
-- **İlk kontrol (taban çizgisi):** Hesap eklenince hemen bir kontrol yapılır ve o an profilde görünen her şey **bildirimsiz** "görüldü" olarak kaydedilir. Bu kontrol başarısız olursa (ör. cookie yok), ilk başarılı kontrol taban çizgisi sayılır; yine bildirim gitmez.
-- Gerekli cookie yoksa hesap yine eklenir, durumu "giriş gerekiyor" olur ve cookie dosyası gelene kadar kontrol edilmez. Cookie dosyası sonradan konunca (mevcut sıcak yenileme sayesinde) bir sonraki turda kendiliğinden başlar.
+- **Akışlar:** Her hesabın bir veya iki akışı vardır: `posts` ve (Instagram ile TikTok'ta) `stories`. Durum, hata sayısı, sonraki kontrol zamanı ve taban çizgisi **akış başına** tutulur. *(Kurucunun incelemesinden sonra eklendi; benim kararım.)*
+- **İlk kontrol (taban çizgisi):** Hesap eklenince her akış hemen bir kez kontrol edilir ve o an görünen her şey **bildirimsiz** "görüldü" olarak kaydedilir. Bir akışın kontrolü başarısız olursa (ör. cookie yok), o akışın ilk başarılı kontrolü taban çizgisi sayılır; yine bildirim gitmez. Böylece cookie sonradan konduğunda, o an yayında olan story'ler için bildirim seli olmaz.
+- Bir akışın gerektirdiği cookie yoksa hesap yine eklenir. O akışın durumu "giriş gerekiyor" olur ve cookie gelene kadar kontrol edilmez; hesabın diğer akışı çalışmaya devam eder. Cookie dosyası sonradan konunca bir sonraki turda kendiliğinden başlar.
 
 ### 3. Ne kontrol edilir
 
 | Platform | Postlar | Story'ler | Cookie |
 | :--- | :--- | :--- | :--- |
-| Instagram | Post ve reel'ler | Var | Story için zorunlu. Postlar önce cookie'siz denenir; Instagram giriş isterse durum "giriş gerekiyor" olur |
-| X | Kişinin kendi tweet'leri (yalnız metin olanlar dahil, retweet ve yanıt hariç) | Yok | Zorunlu (`x.txt`) |
-| TikTok | Video ve fotoğraf postları | Var | Gerekmez; `tiktok.txt` varsa kullanılır |
+| Instagram | Post ve reel'ler | Var | Story için zorunlu (`watch/instagram.txt`). Postlar önce cookie'siz denenir (aşağıdaki kural) |
+| X | Kişinin kendi tweet'leri (yalnız metin olanlar dahil, retweet ve yanıt hariç) | Yok | Zorunlu (`watch/x.txt`) |
+| TikTok | Video ve fotoğraf postları | Var | Gerekmez; önce cookie'siz denenir, giriş istenirse `watch/tiktok.txt` varsa kullanılır |
 
+- **Cookie kullanım kuralı (benim kararım):** Cookie zorunlu olmayan akışlar (Instagram ve TikTok postları) her zaman önce **cookie'siz** denenir. Platform giriş isterse ve cookie varsa aynı kontrol cookie ile tekrarlanır. Böylece ikincil hesap yalnızca gerektiğinde kullanılır. Cookie yoksa akışın durumu "giriş gerekiyor" olur.
 - Her kontrolde profilin yalnızca **en yeni 12 içeriği** okunur (gallery-dl aralık ayarı). Dosya indirilmez, yalnızca bilgi (ID, tür, tarih, link, açıklama, varsa önizleme resmi) toplanır.
 - **Yeni içerik** = daha önce görülenler listesinde olmayan ID. "En son ID" karşılaştırması yapılmaz, çünkü sabitlenmiş (pinned) eski postlar listenin başında çıkar.
 - Görülmemiş ama **tarihi hesabın eklendiği andan eski** bir içerik (ör. sonradan sabitlenen eski post) bildirimsiz "görüldü" sayılır.
@@ -137,7 +140,7 @@ Bir kanal, gerekli alanları doluysa açık sayılır. İkisi de açıksa ikisin
 **Hata bildirimi:**
 
 - Bir hesap art arda 3 kez kontrol edilemezse tek bir uyarı gider: "@zeynep (TikTok) kontrol edilemiyor: <kısa sebep>". Sorun sürdükçe tekrarlanmaz. İlk başarılı kontrolde kısa bir "tekrar çalışıyor" bildirimi gider.
-- Hata **giriş/cookie kaynaklıysa** (aynı platformdaki birden çok hesabı birden etkiler) hesap başına değil **platform başına tek** uyarı gider: "Instagram cookie'si geçersiz olabilir: config/cookies/instagram.txt".
+- Hata **giriş/cookie kaynaklıysa** (aynı platformdaki birden çok hesabı birden etkiler) hesap başına değil **platform başına tek** uyarı gider: "Instagram cookie'si geçersiz olabilir: config/cookies/watch/instagram.txt".
 - Hata türünü ayırmak için indiricideki mevcut hata sınıflandırması (`_friendly_download_error` mantığı) örnek alınır.
 
 **Test bildirimi:** Web sayfasındaki düğme, açık her kanala "StashNode test bildirimi" gönderir ve kanal kanal sonucu gösterir.
@@ -146,7 +149,8 @@ Bir kanal, gerekli alanları doluysa açık sayılır. İkisi de açıksa ikisin
 
 İki yeni tablo (isimler ve alanlar yol gösterici; kesin şema kurucunun):
 
-- `watched_profiles`: id, platform, kullanıcı adı, eklenme zamanı, duraklatıldı mı, taban çizgisi alındı mı, son kontrol zamanı, son başarılı kontrol zamanı, sonraki kontrol zamanı, art arda hata sayısı, son hata mesajı, hata bildirimi gönderildi mi. `(platform, kullanıcı adı)` benzersiz.
+- `watched_profiles`: id, platform, kullanıcı adı, eklenme zamanı, duraklatıldı mı. `(platform, kullanıcı adı)` benzersiz.
+- `watch_feeds`: hesap id, akış (`posts` / `stories`), taban çizgisi alındı mı, son kontrol zamanı, son başarılı kontrol zamanı, sonraki kontrol zamanı, art arda hata sayısı, son hata mesajı, hata bildirimi gönderildi mi. `(hesap id, akış)` benzersiz. Zamanlama, geri çekilme ve hata bildirimi (§4, §5) bu satırlar üzerinden işler; web sayfası hesap satırında iki akışın durumunu birlikte gösterir.
 - `watch_items`: hesap id, içerik anahtarı (tür + platform ID'si), tür (post/story), link, açıklama, önizleme linki, içerik tarihi, ilk görülme zamanı, bildirim zamanı (boş = bekliyor veya bildirimsiz görüldü; hangisi olduğu ayrı bir alanla tutulur). `(hesap id, içerik anahtarı)` benzersiz.
 - **Budama:** Story kayıtları 7 gün sonra silinir. Post kayıtlarından hesap başına en yeni 200'ü tutulur. Hesap silinince kayıtları da silinir.
 
@@ -154,7 +158,7 @@ Bir kanal, gerekli alanları doluysa açık sayılır. İkisi de açıksa ikisin
 
 Hepsi API anahtarı korumalı, JSON:
 
-- `GET /watch` — döngü açık mı, kanallar, cookie durumu, hesap listesi ve her birinin durumu.
+- `GET /watch` — döngü açık mı, kanallar, `config/cookies/watch/` içindeki cookie durumu (platform başına var/yok), hesap listesi ve her birinin durumu.
 - `POST /watch/profiles` `{ "url": "…" }` — hesap ekler, taban çizgisi kontrolünü başlatır, hemen döner.
 - `DELETE /watch/profiles/{id}`
 - `POST /watch/profiles/{id}/pause`, `/resume`, `/check`
@@ -170,7 +174,9 @@ Takip kendi paketinde durur; indirme kodunda yalnızca paylaşılan kilit ve coo
 - `app/watch/` — tablolar ve sorgular, profil linki ayrıştırma, gallery-dl ile içerik listeleme, yeni içerik kararı, bildirim kanalları, zamanlama döngüsü.
 - `app/main.py` — uygulama açılışında döngüyü başlatma/durdurma ve uç noktaların eklenmesi.
 - `app/web/index.html` — yeni bölüm.
-- README (İngilizce) ve `.env.example` — ntfy ve Telegram kurulumu, ikincil hesap uyarısı.
+- `app/config.py` — `watch_cookies_dir` (`config/cookies/watch`), açılışta oluşturulur. Cookie bulma için mevcut `find_cookie_file` bu klasörle çağrılır.
+- `.gitignore` — bugünkü `config/cookies/*.txt` kuralı alt klasörü kapsamıyor; `config/cookies/watch/*.txt` de eklenir ki takip cookie'leri yanlışlıkla depoya girmesin.
+- README (İngilizce) ve `.env.example` — ntfy ve Telegram kurulumu, takip cookie'lerinin `config/cookies/watch/` içine konacağı, ikincil hesap uyarısı ve bu dosyaların indirmeleri etkilemediği.
 
 ### 9. Testler
 
@@ -184,6 +190,7 @@ Ağ olmadan, sahte içerik listeleyici ve sahte bildirim kanallarıyla:
 - Hata bildirimi: 3. hatada bir kez; platform başına tek cookie uyarısı; düzelince "tekrar çalışıyor".
 - Geri çekilme hesabı ve 6 saat sınırı; duraklatılan hesap atlanıyor.
 - API uç noktaları ve API anahtarı.
+- Takip yalnızca `config/cookies/watch/` dosyalarını kullanıyor; `config/cookies/instagram.txt` varken bile takip onu görmüyor, `watch/instagram.txt` indirmeleri etkilemiyor.
 - ntfy ve Telegram istek biçimi (başlıklar, gövde), gerçek istek atılmadan.
 
 ## Kurucuya kalanlar

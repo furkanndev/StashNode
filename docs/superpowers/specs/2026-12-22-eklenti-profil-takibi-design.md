@@ -1,6 +1,6 @@
 # StashNode eklentisinde profil takibi — tasarım
 
-Tarih: 2026-12-22 · Durum: onay bekliyor (inceleyici sorularından sonra üç karar eklendi, "benim kararım" diye işaretli)
+Tarih: 2026-12-22 · Durum: onaylandı 2026-12-22 (inceleyici sorularından sonra üç karar eklendi, "benim kararım" diye işaretli)
 
 Bu doküman, sunucudaki profil takibini (`docs/superpowers/specs/2026-12-21-profil-takibi-design.md`) tarayıcı eklentisinden kullanılır hale getirir. Sunucu tarafındaki kurallar (kontrol sıklığı, cookie'ler, bildirim kuralları) o dokümanda; burada tekrarlanmaz.
 

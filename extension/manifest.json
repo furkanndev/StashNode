@@ -29,8 +29,8 @@
     },
     {
       "matches": ["https://www.instagram.com/*"],
-      "js": ["lib/sites.js", "lib/instagram-link.js", "lib/instagram-story.js", "content/button.js", "content/instagram.js"],
-      "css": ["content/button.css"]
+      "js": ["lib/sites.js", "lib/instagram-link.js", "lib/instagram-story.js", "content/button.js", "content/instagram.js", "lib/profile-link.js", "content/watch-button.js"],
+      "css": ["content/button.css", "content/watch-button.css"]
     },
     {
       "matches": ["https://www.youtube.com/*"],
@@ -39,13 +39,13 @@
     },
     {
       "matches": ["https://x.com/*"],
-      "js": ["lib/sites.js", "lib/x-link.js", "lib/covered.js", "content/button.js", "content/x.js"],
-      "css": ["content/button.css"]
+      "js": ["lib/sites.js", "lib/x-link.js", "lib/covered.js", "content/button.js", "content/x.js", "lib/profile-link.js", "content/watch-button.js"],
+      "css": ["content/button.css", "content/watch-button.css"]
     },
     {
       "matches": ["https://www.tiktok.com/*"],
-      "js": ["lib/sites.js", "lib/tiktok-link.js", "lib/covered.js", "content/button.js", "content/tiktok.js"],
-      "css": ["content/button.css"]
+      "js": ["lib/sites.js", "lib/tiktok-link.js", "lib/covered.js", "content/button.js", "content/tiktok.js", "lib/profile-link.js", "content/watch-button.js"],
+      "css": ["content/button.css", "content/watch-button.css"]
     },
     {
       "matches": ["https://www.facebook.com/*"],

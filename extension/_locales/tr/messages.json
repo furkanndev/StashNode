@@ -105,5 +105,17 @@
   },
   "errWatch": {
     "message": "Takip değiştirilemedi."
+  },
+  "watchFollow": {
+    "message": "Takip et"
+  },
+  "watchFollowing": {
+    "message": "Takipte ✓"
+  },
+  "watchBusy": {
+    "message": "…"
+  },
+  "watchError": {
+    "message": "Hata"
   }
 }

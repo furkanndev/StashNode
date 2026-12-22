@@ -24,7 +24,7 @@ test("both languages define every message the code asks for", () => {
   const tr = Object.keys(json("_locales/tr/messages.json")).sort();
   assert.deepEqual(Object.keys(json("_locales/en/messages.json")).sort(), tr);
 
-  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js"]
+  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js"]
     .map(read)
     .join("\n");
   const used = [

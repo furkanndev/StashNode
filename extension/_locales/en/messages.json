@@ -105,5 +105,17 @@
   },
   "errWatch": {
     "message": "Could not change watching."
+  },
+  "watchFollow": {
+    "message": "Watch"
+  },
+  "watchFollowing": {
+    "message": "Watching ✓"
+  },
+  "watchBusy": {
+    "message": "…"
+  },
+  "watchError": {
+    "message": "Error"
   }
 }

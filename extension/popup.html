@@ -24,14 +24,15 @@
 </head>
 <body>
   <h1 data-i18n="watchTitle"></h1>
-  <p id="setupText" data-i18n="watchSetup" hidden></p>
-  <button type="button" id="setup" data-i18n="optionsLink" hidden></button>
-  <p id="error" role="status" hidden></p>
-  <p id="empty" data-i18n="watchEmpty" hidden></p>
-  <ul id="list"></ul>
-  <p id="message" role="status"></p>
+  <p id="setupText" data-watch="setupText" data-i18n="watchSetup" hidden></p>
+  <button type="button" id="setup" data-watch="setup" data-i18n="optionsLink" hidden></button>
+  <p id="error" data-watch="error" role="status" hidden></p>
+  <p id="empty" data-watch="empty" data-i18n="watchEmpty" hidden></p>
+  <ul id="list" data-watch="list"></ul>
+  <p id="message" data-watch="message" role="status"></p>
   <footer><a href="#" id="options" data-i18n="optionsLink"></a></footer>
   <script src="lib/api.js"></script>
+  <script src="lib/watch-list.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

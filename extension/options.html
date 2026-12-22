@@ -19,6 +19,18 @@
     .sites input:checked { background: #34c759; }
     .sites input:checked::after { transform: translateX(20px); }
     .hint { color: #a3a3a3; font-size: 13px; margin: 8px 0 0; }
+    .watch-list { list-style: none; margin: 12px 0 0; padding: 0 14px; background: #171717; border-radius: 12px; }
+    .watch-list:empty { display: none; }
+    .watch-list li { padding: 11px 0; overflow-wrap: anywhere; }
+    .watch-list li + li { border-top: 1px solid #2a2a2a; }
+    .watch-list .title { font-weight: 600; }
+    .watch-list a { color: #d1a03e; text-decoration: none; }
+    .watch-list .ok { color: #6fcf7a; }
+    .watch-list .bad, #watchList [data-watch="error"], #watchList [data-watch="message"] { color: #ff7b72; }
+    .watch-list .muted, #watchList [data-watch="empty"], #watchList [data-watch="setupText"] { color: #a3a3a3; }
+    .watch-list .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .watch-list .actions button { margin: 0; padding: 5px 10px; background: #262626; color: #eee; font-size: 13px; }
+    .watch-list .actions button:disabled { opacity: 0.5; cursor: default; }
     .sites input:focus-visible { outline: 2px solid #d1a03e; outline-offset: 2px; }
   </style>
 </head>
@@ -40,8 +52,17 @@
     <label><span data-i18n="optWatchNotify"></span><input type="checkbox" role="switch" id="watchNotify"></label>
   </div>
   <p class="hint" data-i18n="optWatchHint"></p>
+  <div id="watchList">
+    <h2 data-i18n="optWatchList"></h2>
+    <p data-watch="setupText" data-i18n="watchSetup" hidden></p>
+    <p data-watch="error" role="status" hidden></p>
+    <p data-watch="empty" data-i18n="watchEmpty" hidden></p>
+    <ul class="watch-list" data-watch="list"></ul>
+    <p data-watch="message" role="status"></p>
+  </div>
   <script src="lib/api.js"></script>
   <script src="lib/sites.js"></script>
+  <script src="lib/watch-list.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

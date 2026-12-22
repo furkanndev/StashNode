@@ -71,3 +71,6 @@ document.getElementById("test").addEventListener("click", async () => {
     say(t("errUnreachable"));
   }
 });
+
+// The accounts on the server's watch list, the same list as the toolbar popup.
+StashWatchList.startWatchList(document.getElementById("watchList"));

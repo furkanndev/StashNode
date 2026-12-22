@@ -189,5 +189,8 @@
   },
   "optWatchHint": {
     "message": "The watch list and notification channels live on the server; this switch only affects this computer. Notifications arrive about every 5 minutes while the browser is open."
+  },
+  "optWatchList": {
+    "message": "Accounts you watch"
   }
 }

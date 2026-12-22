@@ -26,7 +26,7 @@ test("both languages define every message the code asks for", () => {
   const tr = Object.keys(json("_locales/tr/messages.json")).sort();
   assert.deepEqual(Object.keys(json("_locales/en/messages.json")).sort(), tr);
 
-  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js", "popup.js", "popup.html"]
+  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js", "popup.js", "popup.html", "lib/watch-list.js"]
     .map(read)
     .join("\n");
   const used = [
@@ -62,8 +62,8 @@ test("the Instagram media watcher runs inside the page, from the start", () => {
   assert.equal(button.world, undefined); // the button needs the extension's own APIs
 });
 
-test("version is 0.9.0", () => {
-  assert.equal(json("manifest.json").version, "0.9.0");
+test("version is 0.9.1", () => {
+  assert.equal(json("manifest.json").version, "0.9.1");
 });
 
 test("the settings page has the desktop notification switch", () => {
@@ -72,4 +72,12 @@ test("the settings page has the desktop notification switch", () => {
   assert.match(page, /data-i18n="optWatch"/);
   assert.match(page, /data-i18n="optWatchNotify"/);
   assert.match(page, /data-i18n="optWatchHint"/);
+});
+
+test("the popup and the settings page both show the watch list", () => {
+  for (const page of ["popup.html", "options.html"]) {
+    const html = read(page);
+    for (const role of ["list", "empty", "error", "message"]) assert.match(html, new RegExp(`data-watch="${role}"`), `${page} ${role}`);
+    assert.match(html, /src="lib\/watch-list.js"/, page);
+  }
 });

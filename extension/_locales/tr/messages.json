@@ -189,5 +189,8 @@
   },
   "optWatchHint": {
     "message": "Takip listesi ve bildirim kanalları sunucuda; bu anahtar yalnızca bu bilgisayarı etkiler. Bildirimler tarayıcı açıkken, yaklaşık 5 dakikada bir gelir."
+  },
+  "optWatchList": {
+    "message": "Takip ettiğin hesaplar"
   }
 }

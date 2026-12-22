@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { popupView } = require("../../extension/popup.js");
+const { popupView } = require("../../extension/lib/watch-list.js");
 
 const settings = { serverUrl: "https://srv", apiKey: "" };
 

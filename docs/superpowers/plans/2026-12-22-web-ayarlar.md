@@ -160,6 +160,7 @@ def test_cookie_changed_makes_waiting_feeds_due(env): ...            # başka pl
     - `PUT` / `DELETE /settings/{ntfy|telegram|watch}` → güncel `GET /settings` gövdesi
     - `POST /settings/telegram/chats {"bot_token"?}` → `{"chats": [...]}`; boşsa kayıtlı anahtar
     - `PUT /settings/cookies/{watch|download}/{platform} {"text"}`, `DELETE` aynı yol → güncel gövde; bilinmeyen platform 404
+  - Gizli alan boş gelirse **geçerli** (`effective_settings`) değer kullanılır ve web grubuna yazılır; ortamdan gelen anahtar da buna dahildir. ntfy'da yalnızca adres değişmediyse; adres değiştiyse anahtar `None` olur.
   - Kaydetme sırası: doğrula → depoya yaz → `effective_settings(taban)` → `watch.apply(...)`; `asyncio.Lock` altında. `app.state.settings` değişmez. Açılışta takip servisi `effective_settings` ile kurulur; testte verilen `watch_channels` ilk değer olarak kalır.
   - Parola özeti ve cookie işlemleri `run_in_threadpool` ile.
 - Test bildirimi için mevcut `POST /watch/test-notification` kullanılır.
@@ -174,6 +175,7 @@ def test_api_key_is_still_required_when_set(tmp_path): ...
 def test_secrets_never_come_back(client, caplog): ...               # her cevapta ve logda anahtar/cookie/parola yok
 def test_saved_channel_works_at_once_and_after_restart(tmp_path): ...
 def test_blank_token_keeps_the_saved_one_only_for_the_same_server(client): ...
+def test_blank_secret_keeps_the_one_from_the_environment(tmp_path): ...  # ntfy (aynı adres) ve Telegram; yalnız konu/sohbet değişir, kanal çalışmaya devam eder
 def test_delete_returns_to_env(tmp_path): ...
 @pytest.mark.parametrize(...)
 def test_bad_values_are_refused(client, path, body): ...            # adres, konu, bot anahtarı, sohbet, 14 ve 1441 dk
@@ -207,11 +209,14 @@ def test_home_page_has_settings_tab(client):
     html = client.get("/").text
     assert 'data-tab="settings"' in html and 'data-panel="settings"' in html
     assert '"/settings/login"' in html and "X-Settings-Token" in html
+    assert "Ana hesabınızın cookie'sini yüklemeyin" in html and "Do not upload your main account's cookie" in html
+    assert "Instagram indirmeleri bu hesapla yapılmaya başlar" in html and "Instagram downloads will start using this account" in html
 ```
 
 - [ ] **Step 2:** Testi çalıştır → FAIL.
-- [ ] **Step 3:** Sekmeyi yaz: parola belirleme / giriş formu, `http` uyarısı, Bildirimler (ntfy, Telegram, "Bul", "Test bildirimi gönder"), Takip, Cookie'ler (dosya seçerek yükleme, durum, silme). Oturum anahtarı `sessionStorage` `"stashnode-settings-token"`; ayar isteği 401 dönerse giriş formu açılır. Gizli kutular kayıttan sonra boşalır, "kayıtlı" yer tutucusu görünür. Silmeler onay ister. Kayıttan sonra `loadWatch()`.
+- [ ] **Step 3:** Sekmeyi yaz: parola belirleme / giriş formu, `http` uyarısı, Bildirimler (ntfy, Telegram, "Bul", "Test bildirimi gönder"), Takip, Cookie'ler (dosya seçerek yükleme, durum, silme). Hesap güvenliği metinleri zorunlu ve yükleme düğmesinin yanında hep görünür: Instagram'ın takip **ve** indirme satırında "Ana hesabınızın cookie'sini yüklemeyin, ikincil bir hesap kullanın."; indirme satırında ayrıca "Instagram indirmeleri bu hesapla yapılmaya başlar." (İngilizceleri testteki gibi). Oturum anahtarı `sessionStorage` `"stashnode-settings-token"`; ayar isteği 401 dönerse giriş formu açılır. Gizli kutular kayıttan sonra boşalır, "kayıtlı" yer tutucusu görünür. Silmeler onay ister. Kayıttan sonra `loadWatch()`.
 - [ ] **Step 4:** README: "Settings page" bölümü (ilk parola, sıfırlama komutu, web/ortam önceliği, veritabanının şifresiz olduğu, yalnızca ilgili sitenin cookie'lerinin saklandığı); "Profile Watch" ve "Adding Cookies" bölümlerinde yönlendirme; API tablosuna satırlar.
 - [ ] **Step 5:** Tüm testler → PASS.
 - [ ] **Step 6: Tarayıcıda elle deneme** (yerel sunucu, geçici klasörler): parola belirleme, sayfayı yenileyince oturumun sürmesi, ntfy kaydı, sahte Instagram cookie dosyası yükleme/silme, yanlış dosyada hata, TR/EN geçişi, dar ekran, konsolda hata olmaması.
 - [ ] **Step 7:** Commit: `"Add the settings tab to the web page"`
+- [ ] **Step 8: Kullanıcıyla kalan denemeler** (sonuç mesajında açıkça yazılır): gerçek ntfy/Telegram'a test bildirimi ve "Bul" kullanıcının kendi bilgileriyle denenir; sunucuya gönderildikten sonra `ls -l` ile yüklenen cookie dosyasının `-rw-------` olduğu görülür (izin testi Windows'ta atlanıyor).

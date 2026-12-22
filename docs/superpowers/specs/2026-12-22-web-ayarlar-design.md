@@ -50,7 +50,7 @@ Bildirim kanallarını, takip ayarlarını ve cookie dosyalarını sunucuya bağ
 
 - Üç grup: `ntfy` (adres, konu, anahtar), `telegram` (bot anahtarı, sohbet), `watch` (açık mı, aralık). Bir grup web'den kaydedildiyse **tamamı** web'den okunur; "Sil" grubu ortam değişkenlerine döndürür.
 - **Grup olarak ele alma (benim kararım):** ntfy adresi değişip yeni anahtar girilmezse eski anahtar silinir. Yoksa bir sunucunun anahtarı başka bir sunucuya gönderilirdi.
-- Gizli alan boş bırakılırsa kayıtlı değer korunur (ntfy'da yalnızca adres aynıysa). Cevaplarda yalnızca "kayıtlı mı" bilgisi ve kaynağı (web / ortam) bulunur.
+- Gizli alan boş bırakılırsa **o an geçerli olan** değer korunur; ortamdan geliyorsa web kaydına kopyalanır (benim kararım). Yoksa sayfa "kayıtlı" derken yalnızca konuyu değiştirmek kanalı sessizce bozardı. ntfy'da bu yalnızca adres aynıysa geçerlidir. Cevaplarda yalnızca "kayıtlı mı" bilgisi ve kaynağı (web / ortam) bulunur.
 - Doğrulama: ntfy adresi `http(s)`, konu `[A-Za-z0-9_-]{1,64}`, bot anahtarı `sayı:harfler`, sohbet sayı veya `@ad`, aralık 15–1440 dk. Bot anahtarının biçimi önceden doğrulanmazsa Python'un URL hatası anahtarı metninde gösterebiliyor.
 - Veritabanı dosyası şifreli değildir; compose'daki gibi sunucuya erişimi olan okuyabilir. README bunu söyler.
 

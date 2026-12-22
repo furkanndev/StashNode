@@ -10,7 +10,7 @@ A lightweight media downloader that runs in Docker on a home server. Using iOS S
 * **X GIFs:** X serves GIFs as silent MP4s; StashNode converts them to looping `.gif` files with `ffmpeg` (the file is much larger than the MP4 and limited to 256 colors). If conversion fails, it saves the `.mp4` instead.
 * **Atomic file writes:** Downloads are finished in `data/tmp/` first and then moved into the shared folder atomically, so iOS never sees a half-written file.
 * **Duplicate protection:** Strips tracking parameters (`?igsh=`, `?s=`, `?t=`, `utm_*`) and does not download the same video twice. If you delete the file over Samba, you can download it again.
-* **Profile watch:** Add X, Instagram or TikTok profiles and get a phone notification (ntfy and/or Telegram) when they share a new post or story. It only notifies; nothing is downloaded. See [Profile Watch](#profile-watch).
+* **Profile watch:** Add X, Instagram, TikTok or YouTube profiles and get a phone notification (ntfy and/or Telegram) when they share a new post or story. It only notifies; nothing is downloaded. See [Profile Watch](#profile-watch).
 * **Settings page:** Notification channels, profile watch options and cookie files can be set from the web interface, behind a password of their own, without a restart. See [Settings Page](#settings-page).
 * **Cookie hot-reload:** Drop `config/cookies/instagram.txt`, `x.txt` or `facebook.txt` in place and they are picked up without restarting the container.
 
@@ -28,7 +28,7 @@ downloads/
   └── facebook/           # Facebook videos, reels and photos
 config/
   └── cookies/            # Optional instagram.txt, x.txt, tiktok.txt and facebook.txt (stories sent to the server require instagram.txt)
-      └── watch/          # Optional cookies used only by profile watch (see "Profile Watch")
+      └── watch/          # Optional instagram.txt used only by profile watch (see "Profile Watch")
 data/                     # SQLite job history and temporary work area
 ```
 
@@ -127,7 +127,7 @@ The **Settings** tab of the web interface sets the notification channels, the pr
 
 ## Browser Extension (Brave / Chrome / Firefox)
 
-On Instagram, YouTube, X, TikTok and Facebook, a download button appears when you hover over a video or photo; the file is saved to this computer's `Downloads/StashNode/` folder. The server does the downloading; once the file has fully arrived on the computer, the server's copy is deleted. Files that were already on the server (downloaded via the Shortcut or the web page) are left alone. If a download is interrupted or fails, the copy stays on the server. The switches on the settings page let you turn the button off for each site separately.
+On Instagram, YouTube, X, TikTok and Facebook, a download button appears when you hover over a video or photo; the file is saved to this computer's `Downloads/StashNode/` folder. The server does the downloading; once the file has fully arrived on the computer, the server's copy is deleted. Files that were already on the server (downloaded via the Shortcut or the web page) are left alone. If a download is interrupted or fails, the copy stays on the server. The switches on the extension's **Download** tab turn the button off for each site separately, in this browser only.
 
 **Brave / Chrome**
 
@@ -146,9 +146,11 @@ On Facebook and TikTok, no button appears for a post whose link cannot be found 
 
 Where no button appears, right-click the post link and choose **Download with StashNode**. On a swipeable post, the button downloads only the photo or video currently on screen; to get the whole post, right-click the post's date link. If the item on screen cannot be determined, everything is downloaded. Private accounts do not use your browser session; they need `config/cookies/instagram.txt` on the server.
 
-**Profile watch from the browser.** On an Instagram, X or TikTok profile page, a **Watch** / **Watching ✓** button in the bottom-right corner adds the account to the server's watch list or removes it (it follows the site switches; it does not appear on post, reel, story or tweet pages). If the server has no watch cookie for that site, a note says that stories, or the account, need a login on the server. The toolbar icon opens the watch list: each account's status, **Check now**, **Pause** and **Remove**, with a link to the settings; the settings page shows the same list. New items are also shown as notifications on this computer, about every 5 minutes while the browser is open, without pictures; clicking one opens the item. The switch on the settings page turns them off for this browser only (if the extension is in two browsers, each shows them). For all of this the extension talks only to your StashNode server, never to Instagram, X or TikTok, so your signed-in accounts are not used.
+**Two tabs.** The toolbar icon opens a small window with a **Download** and a **Watch** tab; the settings page shows the same two. **Download** holds the switches of the download button. **Watch** holds one switch per watched platform (Instagram, X, TikTok, YouTube) and the watch list: each account's status, **Check now**, **Pause** and **Remove**. The watch switches live on the server: switching a platform off stops its checks and its phone notifications for everyone who uses the server, drops the ones waiting to be sent, and keeps its accounts on the list.
 
-**Instagram stories and highlights** are saved by the extension itself, straight from the page you are watching, without the server. The extension keeps a copy of the story data that Instagram loads into the page anyway (it reads the page's own requests from inside the page; it makes no API calls of its own), and the browser then downloads the file from Instagram's media servers. Your session never leaves the browser and no cookie file is needed, so the risk to your account is low, though not zero. The part that reads the page's requests runs on Instagram even when the Instagram switch on the settings page is off; only the button follows the switch. The button saves the story on screen; on a highlight, if the item on screen cannot be determined, the whole highlight is saved. After installing or reloading the extension, refresh open Instagram tabs: stories loaded before that cannot be saved. These files go only to this computer's `Downloads/StashNode/` folder, not to the server.
+**Profile watch from the browser.** On an Instagram, X, TikTok or YouTube profile page, a **Watch** / **Watching ✓** button in the bottom-right corner adds the account to the server's watch list or removes it. It follows the switches of the Watch tab, not those of the Download tab, and does not appear on post, reel, story, tweet or video pages. On Instagram a note says when stories need a login on the server. New items are also shown as notifications on this computer, about every 5 minutes while the browser is open, without pictures; clicking one opens the item. A switch on the settings page turns them off for this browser only (if the extension is in two browsers, each shows them). For all of this the extension talks only to your StashNode server, never to the sites themselves, so your signed-in accounts are not used.
+
+**Instagram stories and highlights** are saved by the extension itself, straight from the page you are watching, without the server. The extension keeps a copy of the story data that Instagram loads into the page anyway (it reads the page's own requests from inside the page; it makes no API calls of its own), and the browser then downloads the file from Instagram's media servers. Your session never leaves the browser and no cookie file is needed, so the risk to your account is low, though not zero. The part that reads the page's requests runs on Instagram even when the Instagram switch on the Download tab is off; only the button follows the switch. The button saves the story on screen; on a highlight, if the item on screen cannot be determined, the whole highlight is saved. After installing or reloading the extension, refresh open Instagram tabs: stories loaded before that cannot be saved. These files go only to this computer's `Downloads/StashNode/` folder, not to the server.
 
 ---
 
@@ -272,13 +274,13 @@ Supported links: reels, `watch` and page videos, posts that contain a video, sin
 
 ## Profile Watch
 
-StashNode can keep an eye on X, Instagram and TikTok profiles and notify your phone when one of them shares a new post or story. It is a separate feature from downloading: it **only notifies**. The notification links to the post; download it the usual way if you want it.
+StashNode can keep an eye on X, Instagram, TikTok and YouTube profiles and notify your phone when one of them shares a new post or story. It is a separate feature from downloading: it **only notifies**. The notification links to the post; download it the usual way if you want it.
 
 ### Adding profiles
 
-Open the web interface and use the **Profile watch** section: paste a profile link (`instagram.com/user`, `x.com/user`, `tiktok.com/@user`) and press **Add**. Everything already on the profile counts as seen, so you are not flooded with old posts. Each account can be checked now, paused or removed, and **Recently found** lists what was found lately.
+Open the web interface and use the **Profile watch** section: paste a profile link (`instagram.com/user`, `x.com/user`, `tiktok.com/@user`, `youtube.com/@channel`) and press **Add**. Everything already on the profile counts as seen, so you are not flooded with old posts. Each account can be checked now, paused or removed, and **Recently found** lists what was found lately.
 
-The server checks every profile about every 45 minutes (`WATCH_INTERVAL_MINUTES`, at least 15), with random gaps between checks. More than three new items from one account in one round arrive as a single summary ("5 yeni story"). If an account cannot be checked three times in a row you get one warning, and another when it works again.
+The server checks every profile about every 45 minutes (`WATCH_INTERVAL_MINUTES`, at least 15), with random gaps between checks. It looks only at an account's **five newest posts** (pinned old ones do not count) and at all of its current stories; if more than five posts appear between two checks, the older ones are not announced. More than three new items from one account in one round arrive as a single summary ("5 yeni story"). If an account cannot be checked three times in a row you get one warning, and another when it works again.
 
 ### Notifications: ntfy and Telegram
 
@@ -294,12 +296,13 @@ Use **Send a test notification** in the web interface to check the setup. `WATCH
 | Platform | Posts | Stories | Cookie |
 | :--- | :--- | :--- | :--- |
 | Instagram | Posts and reels | Yes | Needed for stories (`watch/instagram.txt`). Posts are tried without one first; Instagram often asks to log in |
-| X | The account's own posts (not reposts or replies) | — | Needed (`watch/x.txt`) |
-| TikTok | Videos and photos | Yes | Not needed |
+| X | The account's own posts (not reposts or replies) | — | Never used. X shows visitors only part of a profile and may refuse at times; private accounts cannot be watched |
+| TikTok | Videos and photos | When TikTok shows them to visitors | Never used |
+| YouTube | Videos and Shorts, from the channel's public feed | — | Never used |
 
-Upload watch cookies on the [Settings page](#settings-page), or put them in **`config/cookies/watch/`** (`instagram.txt`, `x.txt`, `tiktok.txt`, Netscape format as in [Adding Cookies](#adding-cookies-if-instagram--x--facebook-fail)). They are used only by profile watch and **do not change how downloads work**; downloads keep using `config/cookies/` alone. A feed whose cookie is missing shows **login required** and starts on its own once the file is in place.
+Upload the Instagram watch cookie on the [Settings page](#settings-page), or put it in **`config/cookies/watch/instagram.txt`** (Netscape format as in [Adding Cookies](#adding-cookies-if-instagram--x--facebook-fail)). It is used only by profile watch and **does not change how downloads work**; downloads keep using `config/cookies/` alone. Without it, stories show **login required** and start on their own once the file is in place. An `x.txt` or `tiktok.txt` left in that folder by an older version is ignored and can be deleted.
 
-> **Use a secondary account for watch cookies, never your main account.** Automated checking breaks the platforms' terms of use, and the account whose cookie is used may be limited or banned. Keep the watch list short and the interval long.
+> **Use a secondary account for the watch cookie, never your main account.** Automated checking breaks the platforms' terms of use, and the account whose cookie is used may be limited or banned. Keep the watch list short and the interval long.
 
 ## Adding Cookies (If Instagram / X / Facebook Fail)
 
@@ -333,7 +336,8 @@ If `API_KEY` is set in `.env`, all endpoints except `/health` require an `X-API-
 | `GET /jobs/{job_id}/files/{index}` | Sends the downloaded file to the client (index starts at 0; used by the browser extension) |
 | `POST /jobs/{job_id}/discard` | Deletes the files and record of a completed job requested with `"temporary": true`; other jobs are untouched |
 | `POST /jobs/{job_id}/retry` | Requeues a failed/completed job |
-| `GET /watch` | Profile watch state: channels, watch cookies, watched profiles and their status |
+| `GET /watch` | Profile watch state: channels, watch cookie, platform switches, watched profiles and their status |
+| `PUT /watch/platforms/{platform}` | Switches watching of `instagram`, `x`, `tiktok` or `youtube` with an `{"enabled": true}` body; answers like `GET /watch` |
 | `POST /watch/profiles` | Adds a profile with a `{"url": "..."}` body (`400` for a non-profile link, `409` if already watched) |
 | `DELETE /watch/profiles/{id}` | Stops watching a profile |
 | `POST /watch/profiles/{id}/pause` · `resume` · `check` | Pauses, resumes or checks a profile now (`check` at most every 2 minutes) |

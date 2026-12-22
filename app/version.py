@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 # Sürüm elle artırılır; build numarası git commit sayısıdır.
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 
 _BUILD_FILE = Path(__file__).resolve().parent / "BUILD"
 

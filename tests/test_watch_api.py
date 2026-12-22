@@ -233,3 +233,15 @@ def test_platform_switch_requires_api_key(tmp_path: Path) -> None:
     with _client(tmp_path, api_key="secret") as client:
         assert client.put("/watch/platforms/x", json={"enabled": False}).status_code == 401
         assert client.get("/watch", headers={"X-API-Key": "secret"}).json()["platforms"]["x"] is True
+
+
+def test_youtube_channel_is_named_without_its_link_form(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        out = client.post("/watch/profiles", json={"url": "https://www.youtube.com/c/Nasa/videos"}).json()
+        assert (out["platform"], out["username"], out["display_name"]) == ("youtube", "c/nasa", "nasa")
+        assert client.get("/watch").json()["platforms"]["youtube"] is True
+        client.app.state.watch.store.add_items(
+            out["id"], [NewItem("posts:1", "posts", "https://e/1", "Video", None, None)], "logged", "2026-12-22T10:00:00+00:00"
+        )
+        [note] = client.get("/watch/notifications?after=0").json()["notifications"]
+        assert (note["title"], note["body"]) == ("nasa · YouTube", "Video")

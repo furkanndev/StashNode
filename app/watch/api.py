@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from app.watch.detect import SUMMARY_THRESHOLD
 from app.watch.notify import item_notification, summary_notification
-from app.watch.profiles import WATCHED_PLATFORMS, ProfileURLError, profile_url
+from app.watch.profiles import WATCHED_PLATFORMS, ProfileURLError, display_name, profile_url
 from app.watch.service import WatchService
 from app.watch.store import DuplicateProfileError, Profile
 
@@ -41,6 +41,7 @@ def profile_out(watch: WatchService, profile: Profile) -> dict[str, Any]:
         "id": profile.id,
         "platform": profile.platform,
         "username": profile.username,
+        "display_name": display_name(profile.platform, profile.username),
         "profile_url": profile_url(profile.platform, profile.username),
         "paused": profile.paused,
         "added_at": profile.added_at,

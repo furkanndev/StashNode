@@ -5,26 +5,29 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Literal
-from urllib.parse import urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from app.url_utils import UnsupportedURLError, _extract_first_url, _strip_host_prefix
 
-Platform = Literal["instagram", "x", "tiktok"]
+Platform = Literal["instagram", "x", "tiktok", "youtube"]
 FeedKind = Literal["posts", "stories"]
 
-WATCHED_PLATFORMS: tuple[Platform, ...] = ("instagram", "x", "tiktok")
+WATCHED_PLATFORMS: tuple[Platform, ...] = ("instagram", "x", "tiktok", "youtube")
 # Every other platform is only ever read signed out.
 COOKIE_PLATFORMS: tuple[Platform, ...] = ("instagram",)
 
-PLATFORM_LABEL: dict[str, str] = {"instagram": "Instagram", "x": "X", "tiktok": "TikTok"}
+PLATFORM_LABEL: dict[str, str] = {"instagram": "Instagram", "x": "X", "tiktok": "TikTok", "youtube": "YouTube"}
 
-_PROFILE_HINT = "Profil linki girin (ör. instagram.com/kullanici, x.com/kullanici, tiktok.com/@kullanici)."
+_PROFILE_HINT = (
+    "Profil linki girin (ör. instagram.com/kullanici, x.com/kullanici, tiktok.com/@kullanici, youtube.com/@kanal)."
+)
 
 _HOSTS: dict[str, Platform] = {
     "instagram.com": "instagram",
     "x.com": "x",
     "twitter.com": "x",
     "tiktok.com": "tiktok",
+    "youtube.com": "youtube",
 }
 _INSTAGRAM_RESERVED = {
     "p", "reel", "reels", "tv", "stories", "explore", "accounts",
@@ -38,6 +41,8 @@ _X_RESERVED = {
 }
 _USERNAME_RE = re.compile(r"^[a-z0-9._]{1,30}$")
 _X_USERNAME_RE = re.compile(r"^[a-z0-9_]{1,15}$")
+_YOUTUBE_NAME_RE = re.compile(r"""^[^\s/\\?#@%&+<>"']{1,60}$""")  # handles can use any alphabet
+_YOUTUBE_CHANNEL_RE = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 
 
 class ProfileURLError(ValueError):
@@ -48,6 +53,24 @@ class ProfileURLError(ValueError):
 class ProfileRef:
     platform: Platform
     username: str
+
+
+def _youtube_name(parts: list[str]) -> str | None:
+    """How a channel is stored: "name" for @name, else "channel/UC…", "c/name" or "user/name"."""
+    try:
+        parts = [unquote(part, errors="strict") for part in parts[:2]]
+    except UnicodeDecodeError:
+        return None
+    if parts[0].startswith("@"):
+        name = parts[0][1:].lower()
+        return name if _YOUTUBE_NAME_RE.match(name) else None
+    form = parts[0].lower()
+    if len(parts) < 2 or form not in {"channel", "c", "user"}:
+        return None
+    if form == "channel":
+        return f"channel/{parts[1]}" if _YOUTUBE_CHANNEL_RE.match(parts[1]) else None
+    name = parts[1].lower()
+    return f"{form}/{name}" if _YOUTUBE_NAME_RE.match(name) else None
 
 
 def parse_profile_url(raw: str) -> ProfileRef:
@@ -64,6 +87,12 @@ def parse_profile_url(raw: str) -> ProfileRef:
     parts = [part for part in split.path.split("/") if part]
     if platform is None or not parts:
         raise ProfileURLError(_PROFILE_HINT)
+
+    if platform == "youtube":
+        channel = _youtube_name(parts)
+        if channel is None:
+            raise ProfileURLError(_PROFILE_HINT)
+        return ProfileRef(platform, channel)
 
     first = parts[0].lower()
     if platform == "instagram":
@@ -85,7 +114,7 @@ def parse_profile_url(raw: str) -> ProfileRef:
 
 
 def feeds_for(platform: Platform) -> tuple[FeedKind, ...]:
-    return ("posts",) if platform == "x" else ("posts", "stories")
+    return ("posts",) if platform in ("x", "youtube") else ("posts", "stories")
 
 
 def feed_requires_cookie(platform: Platform, feed: FeedKind) -> bool:
@@ -97,6 +126,7 @@ def profile_url(platform: Platform, username: str) -> str:
         "instagram": f"https://www.instagram.com/{username}/",
         "x": f"https://x.com/{username}",
         "tiktok": f"https://www.tiktok.com/@{username}",
+        "youtube": "https://www.youtube.com/" + quote(username if "/" in username else f"@{username}", safe="/@"),
     }[platform]
 
 
@@ -109,3 +139,10 @@ def feed_source_url(platform: Platform, username: str, feed: FeedKind) -> str:
     if platform == "x":
         return f"https://x.com/{username}/tweets"
     return f"https://www.tiktok.com/@{username}/{feed}"
+
+
+def display_name(platform: Platform, username: str) -> str:
+    """The name as shown: "@name", or the bare name of a YouTube channel stored by another link form."""
+    if platform == "youtube" and "/" in username:
+        return username.split("/", 1)[1]
+    return f"@{username}"

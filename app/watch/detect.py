@@ -14,6 +14,14 @@ RECENT_POSTS = 5
 MAX_BACKOFF = timedelta(hours=6)
 
 
+class FeedFetchError(Exception):
+    """A feed could not be listed. `auth` is True when the platform wants a session or blocked us."""
+
+    def __init__(self, message: str, *, auth: bool) -> None:
+        super().__init__(message)
+        self.auth = auth
+
+
 @dataclass(frozen=True)
 class FeedEntry:
     key: str

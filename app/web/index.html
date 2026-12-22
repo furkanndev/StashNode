@@ -503,7 +503,7 @@
         badKey: "API anahtarı eksik veya yanlış.", serverError: "Sunucu hatası", unreachable: "Sunucuya ulaşılamadı.",
         unknown: "Bilinmeyen hata", done: "İndirildi: ", notDone: "İndirilemedi: ",
         pasteFirst: "Önce bir bağlantı yapıştırın.", sending: "Gönderiliyor...",
-        watchPlaceholder: "instagram.com/kullanici, x.com/kullanici, tiktok.com/@kullanici",
+        watchPlaceholder: "instagram.com/kullanici, x.com/kullanici, tiktok.com/@kullanici, youtube.com/@kanal",
         w_paused: "duraklatıldı", w_off: "platform kapalı", w_login_required: "giriş gerekiyor", w_error: "hata", w_waiting: "ilk kontrol bekleniyor", w_ok: "çalışıyor",
         posts: "Postlar", stories: "Story'ler", post: "post", story: "story",
         lastCheck: "son kontrol", lastFound: "Son bulunan", never: "henüz yok", justNow: "az önce",
@@ -520,7 +520,7 @@
         badKey: "The API key is missing or wrong.", serverError: "Server error", unreachable: "Cannot reach the server.",
         unknown: "Unknown error", done: "Downloaded: ", notDone: "Download failed: ",
         pasteFirst: "Paste a link first.", sending: "Sending...",
-        watchPlaceholder: "instagram.com/user, x.com/user, tiktok.com/@user",
+        watchPlaceholder: "instagram.com/user, x.com/user, tiktok.com/@user, youtube.com/@channel",
         w_paused: "paused", w_off: "platform off", w_login_required: "login required", w_error: "error", w_waiting: "waiting for the first check", w_ok: "working",
         posts: "Posts", stories: "Stories", post: "post", story: "story",
         lastCheck: "last check", lastFound: "Last found", never: "not yet", justNow: "just now",
@@ -665,7 +665,7 @@
       }
     }
 
-    const PLATFORMS = { instagram: "Instagram", x: "X", tiktok: "TikTok" };
+    const PLATFORMS = { instagram: "Instagram", x: "X", tiktok: "TikTok", youtube: "YouTube" };
     let watchTimer = null;
 
     function ago(iso) {
@@ -718,7 +718,7 @@
     function watchEntry(profile) {
       const item = document.createElement("li");
       const title = document.createElement("div");
-      title.append(safeLink(profile.profile_url, "@" + profile.username), " · " + PLATFORMS[profile.platform]);
+      title.append(safeLink(profile.profile_url, profile.display_name), " · " + PLATFORMS[profile.platform]);
       item.append(title);
 
       profile.feeds.forEach((feed) => {

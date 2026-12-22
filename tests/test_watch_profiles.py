@@ -8,6 +8,7 @@ import pytest
 from app.watch.profiles import (
     ProfileRef,
     ProfileURLError,
+    display_name,
     feed_requires_cookie,
     feed_source_url,
     feeds_for,
@@ -44,3 +45,13 @@ def test_feed_tables() -> None:
     assert feed_source_url("tiktok", "zeynep", "stories") == "https://www.tiktok.com/@zeynep/stories"
     assert profile_url("tiktok", "zeynep") == "https://www.tiktok.com/@zeynep"
     assert profile_url("instagram", "ayse") == "https://www.instagram.com/ayse/"
+
+
+def test_youtube_names_and_links() -> None:
+    assert feeds_for("youtube") == ("posts",) and not feed_requires_cookie("youtube", "posts")
+    assert profile_url("youtube", "nasa") == "https://www.youtube.com/@nasa"
+    assert profile_url("youtube", "ünlü") == "https://www.youtube.com/@%C3%BCnl%C3%BC"
+    assert profile_url("youtube", "channel/UCLA_DiR1FfKNvjuUpBHmylQ").endswith("/channel/UCLA_DiR1FfKNvjuUpBHmylQ")
+    assert profile_url("youtube", "c/nasa") == "https://www.youtube.com/c/nasa"
+    assert [display_name("youtube", n) for n in ("nasa", "c/nasa", "user/nasa")] == ["@nasa", "nasa", "nasa"]
+    assert display_name("x", "mehmet") == "@mehmet"

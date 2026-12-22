@@ -8,7 +8,15 @@
     ["https://x.com/mehmet/with_replies", "x", "mehmet"],
     ["https://m.tiktok.com/@zeynep", "tiktok", "zeynep"],
     ["  https://www.tiktok.com/@zeynep?lang=tr ", "tiktok", "zeynep"],
-    ["https://www.tiktok.com/@zeynep/", "tiktok", "zeynep"]
+    ["https://www.tiktok.com/@zeynep/", "tiktok", "zeynep"],
+    ["https://youtube.com/@a", "youtube", "a"],
+    ["https://www.youtube.com/@NASA/videos", "youtube", "nasa"],
+    ["https://m.youtube.com/@%C3%BCnl%C3%BC", "youtube", "ünlü"],
+    ["https://www.youtube.com/@ünlü", "youtube", "ünlü"],
+    ["https://www.youtube.com/channel/UCLA_DiR1FfKNvjuUpBHmylQ", "youtube", "channel/UCLA_DiR1FfKNvjuUpBHmylQ"],
+    ["https://www.youtube.com/channel/UCLA_DiR1FfKNvjuUpBHmylQ/videos", "youtube", "channel/UCLA_DiR1FfKNvjuUpBHmylQ"],
+    ["https://www.youtube.com/c/Nasa", "youtube", "c/nasa"],
+    ["https://www.youtube.com/user/Nasa", "youtube", "user/nasa"]
   ],
   "invalid": [
     "https://www.instagram.com/p/C8abc/",
@@ -27,7 +35,16 @@
     "https://x.com/i/lists/1",
     "https://x.com/search?q=a",
     "https://www.tiktok.com/@zeynep/video/1",
-    "https://youtube.com/@a",
+    "https://www.youtube.com/watch?v=blvm-NcYuoA",
+    "https://www.youtube.com/shorts/blvm-NcYuoA",
+    "https://www.youtube.com/playlist?list=a",
+    "https://www.youtube.com/feed/subscriptions",
+    "https://www.youtube.com/channel/UCkisa",
+    "https://www.youtube.com/@",
+    "https://www.youtube.com/@%FF",
+    "https://www.youtube.com/@a%2Fb",
+    "https://www.youtube.com/c",
+    "https://www.youtube.com/",
     "merhaba",
     ""
   ]

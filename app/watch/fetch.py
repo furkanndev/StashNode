@@ -20,8 +20,9 @@ from app.downloader import (
     _invalidate_gdl_memory_cache_if_needed,
     looks_like_auth_error,
 )
-from app.watch.detect import FETCH_LIMIT, FeedEntry, as_utc
+from app.watch.detect import FETCH_LIMIT, FeedEntry, FeedFetchError, as_utc
 from app.watch.profiles import FeedKind, Platform, feed_source_url
+from app.watch.youtube import fetch_youtube
 
 logger = logging.getLogger("stashnode.watch")
 
@@ -30,14 +31,6 @@ Fetcher = Callable[[Platform, str, FeedKind, "Path | None"], list[FeedEntry]]
 _IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp"}
 _TIKTOK_POST_RE = re.compile(r"/@[^/]+/(video|photo)/(\d+)")
 _GDL_LOGGERS = ("instagram", "twitter", "tiktok", "gallery-dl", "extractor", "job")
-
-
-class FeedFetchError(Exception):
-    """A feed could not be listed. `auth` is True when the platform wants a session or blocked us."""
-
-    def __init__(self, message: str, *, auth: bool) -> None:
-        super().__init__(message)
-        self.auth = auth
 
 
 _EMPTY_FEED_MARKERS = ("could not extract any",)
@@ -248,7 +241,11 @@ def fetch_feed(
 
 
 def make_fetcher(cache_path: Path) -> Fetcher:
+    channel_ids: dict[str, str] = {}
+
     def fetch(platform: Platform, username: str, kind: FeedKind, cookie_file: Path | None) -> list[FeedEntry]:
+        if platform == "youtube":
+            return fetch_youtube(username, channel_ids=channel_ids)
         return fetch_feed(platform, username, kind, cookie_file, cache_path=cache_path)
 
     return fetch

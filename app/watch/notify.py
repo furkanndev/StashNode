@@ -11,7 +11,7 @@ from typing import Any, Callable, Protocol
 from urllib.parse import urlsplit
 
 from app.config import Settings
-from app.watch.profiles import PLATFORM_LABEL, FeedKind, Platform, profile_url
+from app.watch.profiles import PLATFORM_LABEL, FeedKind, Platform, display_name, profile_url
 from app.watch.store import Item, Profile
 
 logger = logging.getLogger("stashnode.watch")
@@ -183,13 +183,17 @@ def deliver(channels: list[Channel], notification: Notification) -> dict[str, st
 # Texts
 
 
+def _name(profile: Profile) -> str:
+    return display_name(profile.platform, profile.username)
+
+
 def _title(profile: Profile, kind: FeedKind) -> str:
     label = PLATFORM_LABEL[profile.platform]
     if profile.platform == "instagram":
-        return f"@{profile.username} · {label} {'story' if kind == 'stories' else 'post'}"
+        return f"{_name(profile)} · {label} {'story' if kind == 'stories' else 'post'}"
     if kind == "stories":
-        return f"@{profile.username} · {label} story"
-    return f"@{profile.username} · {label}"
+        return f"{_name(profile)} · {label} story"
+    return f"{_name(profile)} · {label}"
 
 
 def item_notification(profile: Profile, item: Item) -> Notification:
@@ -211,7 +215,7 @@ def item_notification(profile: Profile, item: Item) -> Notification:
 def summary_notification(profile: Profile, kind: FeedKind, count: int) -> Notification:
     noun = "story" if kind == "stories" else "post"
     return Notification(
-        title=f"@{profile.username} · {PLATFORM_LABEL[profile.platform]}",
+        title=f"{_name(profile)} · {PLATFORM_LABEL[profile.platform]}",
         body=f"{count} yeni {noun}",
         click_url=profile_url(profile.platform, profile.username),
     )
@@ -220,7 +224,7 @@ def summary_notification(profile: Profile, kind: FeedKind, count: int) -> Notifi
 def failing_notification(profile: Profile, reason: str) -> Notification:
     return Notification(
         title=ALERT_TITLE,
-        body=f"@{profile.username} ({PLATFORM_LABEL[profile.platform]}) kontrol edilemiyor: {reason}",
+        body=f"{_name(profile)} ({PLATFORM_LABEL[profile.platform]}) kontrol edilemiyor: {reason}",
         click_url=profile_url(profile.platform, profile.username),
     )
 
@@ -228,7 +232,7 @@ def failing_notification(profile: Profile, reason: str) -> Notification:
 def recovered_notification(profile: Profile) -> Notification:
     return Notification(
         title=ALERT_TITLE,
-        body=f"@{profile.username} ({PLATFORM_LABEL[profile.platform]}) tekrar çalışıyor",
+        body=f"{_name(profile)} ({PLATFORM_LABEL[profile.platform]}) tekrar çalışıyor",
         click_url=profile_url(profile.platform, profile.username),
     )
 

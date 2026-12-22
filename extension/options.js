@@ -6,27 +6,11 @@ function say(text) {
 }
 
 for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.dataset.i18n);
+document.documentElement.lang = chrome.i18n.getUILanguage();
 
 chrome.storage.local.get("settings").then(({ settings }) => {
   server.value = settings?.serverUrl || "";
   key.value = settings?.apiKey || "";
-});
-
-// One switch per site, saved the moment it is flipped.
-chrome.storage.local.get("sites").then(({ sites = {} }) => {
-  for (const site of STASH_SITES) {
-    const row = document.createElement("label");
-    const toggle = document.createElement("input");
-    toggle.type = "checkbox";
-    toggle.setAttribute("role", "switch");
-    toggle.checked = isSiteEnabled(sites, site.id);
-    toggle.addEventListener("change", () => {
-      sites[site.id] = toggle.checked;
-      chrome.storage.local.set({ sites });
-    });
-    row.append(site.name, toggle);
-    document.getElementById("sites").append(row);
-  }
 });
 
 // Desktop notifications for profile watch. Switching them back on starts from now: what came
@@ -72,5 +56,5 @@ document.getElementById("test").addEventListener("click", async () => {
   }
 });
 
-// The accounts on the server's watch list, the same list as the toolbar popup.
-StashWatchList.startWatchList(document.getElementById("watchList"));
+// The Download and Watch tabs, the same as in the toolbar popup.
+StashPanel.startPanel(document.getElementById("panel"));

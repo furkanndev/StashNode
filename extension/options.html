@@ -3,39 +3,23 @@
 <head>
   <meta charset="utf-8">
   <title>StashNode</title>
+  <link rel="stylesheet" href="lib/panel.css">
   <style>
     body { max-width: 480px; margin: 40px auto; padding: 0 16px; background: #0d0d0d; color: #eee; font: 14px/1.5 system-ui, sans-serif; }
     h1 { color: #d1a03e; }
-    label { display: block; margin: 16px 0 4px; }
-    input { box-sizing: border-box; width: 100%; padding: 8px; background: #171717; color: #eee; border: 1px solid #333; border-radius: 6px; }
-    button { margin: 16px 8px 0 0; padding: 8px 14px; background: #d1a03e; color: #0d0d0d; border: 0; border-radius: 6px; cursor: pointer; }
     h2 { margin: 32px 0 8px; font-size: 15px; }
-    .sites { background: #171717; border-radius: 12px; padding: 0 14px; }
-    .sites label { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 11px 0; cursor: pointer; }
-    .sites label + label { border-top: 1px solid #2a2a2a; }
-    /* iOS-style switch */
-    .sites input { appearance: none; flex: none; position: relative; width: 51px; height: 31px; margin: 0; padding: 0; border: 0; border-radius: 31px; background: #39393d; cursor: pointer; transition: background 0.25s; }
-    .sites input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 15%), 0 3px 1px rgb(0 0 0 / 6%); transition: transform 0.25s; }
-    .sites input:checked { background: #34c759; }
-    .sites input:checked::after { transform: translateX(20px); }
+    form label { display: block; margin: 16px 0 4px; }
+    form input { box-sizing: border-box; width: 100%; padding: 8px; background: #171717; color: #eee; border: 1px solid #333; border-radius: 6px; }
+    form button { margin: 16px 8px 0 0; padding: 8px 14px; background: #d1a03e; color: #0d0d0d; border: 0; border-radius: 6px; cursor: pointer; }
+    [data-watch="setup"] { display: none; } /* this is the settings page */
     .hint { color: #a3a3a3; font-size: 13px; margin: 8px 0 0; }
-    .watch-list { list-style: none; margin: 12px 0 0; padding: 0 14px; background: #171717; border-radius: 12px; }
-    .watch-list:empty { display: none; }
-    .watch-list li { padding: 11px 0; overflow-wrap: anywhere; }
-    .watch-list li + li { border-top: 1px solid #2a2a2a; }
-    .watch-list .title { font-weight: 600; }
-    .watch-list a { color: #d1a03e; text-decoration: none; }
-    .watch-list .ok { color: #6fcf7a; }
-    .watch-list .bad, #watchList [data-watch="error"], #watchList [data-watch="message"] { color: #ff7b72; }
-    .watch-list .muted, #watchList [data-watch="empty"], #watchList [data-watch="setupText"] { color: #a3a3a3; }
-    .watch-list .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .watch-list .actions button { margin: 0; padding: 5px 10px; background: #262626; color: #eee; font-size: 13px; }
-    .watch-list .actions button:disabled { opacity: 0.5; cursor: default; }
-    .sites input:focus-visible { outline: 2px solid #d1a03e; outline-offset: 2px; }
+    .notify { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; background: #171717; cursor: pointer; }
   </style>
 </head>
 <body>
   <h1>StashNode</h1>
+  <div id="panel"></div>
+  <h2 data-i18n="optConnection"></h2>
   <form id="form">
     <label for="server" data-i18n="optServer"></label>
     <input id="server" placeholder="https://192.168.1.100:18203" required>
@@ -45,24 +29,13 @@
     <button type="button" id="test" data-i18n="optTest"></button>
   </form>
   <p id="status" role="status"></p>
-  <h2 data-i18n="optSites"></h2>
-  <div class="sites" id="sites"></div>
   <h2 data-i18n="optWatch"></h2>
-  <div class="sites">
-    <label><span data-i18n="optWatchNotify"></span><input type="checkbox" role="switch" id="watchNotify"></label>
-  </div>
+  <label class="notify"><span data-i18n="optWatchNotify"></span><input type="checkbox" role="switch" id="watchNotify"></label>
   <p class="hint" data-i18n="optWatchHint"></p>
-  <div id="watchList">
-    <h2 data-i18n="optWatchList"></h2>
-    <p data-watch="setupText" data-i18n="watchSetup" hidden></p>
-    <p data-watch="error" role="status" hidden></p>
-    <p data-watch="empty" data-i18n="watchEmpty" hidden></p>
-    <ul class="watch-list" data-watch="list"></ul>
-    <p data-watch="message" role="status"></p>
-  </div>
   <script src="lib/api.js"></script>
   <script src="lib/sites.js"></script>
   <script src="lib/watch-list.js"></script>
+  <script src="lib/panel.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

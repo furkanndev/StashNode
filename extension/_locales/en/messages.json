@@ -3,7 +3,7 @@
     "message": "Download videos and photos to this computer through your StashNode server."
   },
   "actionTitle": {
-    "message": "StashNode watch list"
+    "message": "StashNode"
   },
   "menuDownload": {
     "message": "Download with StashNode"
@@ -34,9 +34,6 @@
   },
   "btnStop": {
     "message": "Stop"
-  },
-  "optSites": {
-    "message": "Download button on sites"
   },
   "optServer": {
     "message": "Server address"
@@ -115,9 +112,6 @@
   "watchError": {
     "message": "Error"
   },
-  "watchTitle": {
-    "message": "Profile watch"
-  },
   "watchCheck": {
     "message": "Check now"
   },
@@ -179,7 +173,7 @@
     "message": "d ago"
   },
   "optWatch": {
-    "message": "Profile watch"
+    "message": "Desktop notifications"
   },
   "optWatchNotify": {
     "message": "Also notify me about new items on this computer"
@@ -187,7 +181,22 @@
   "optWatchHint": {
     "message": "The watch list and notification channels live on the server; this switch only affects this computer. Notifications arrive about every 5 minutes while the browser is open."
   },
-  "optWatchList": {
-    "message": "Accounts you watch"
+  "panelDownload": {
+    "message": "Download"
+  },
+  "panelWatch": {
+    "message": "Watch"
+  },
+  "panelDownloadHint": {
+    "message": "Download button in this browser"
+  },
+  "panelWatchHint": {
+    "message": "Watching on the server. Switching off also stops phone notifications."
+  },
+  "watchOff": {
+    "message": "platform off"
+  },
+  "optConnection": {
+    "message": "Server connection"
   }
 }

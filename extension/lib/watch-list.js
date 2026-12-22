@@ -1,4 +1,4 @@
-// The watch list shown in the toolbar popup and on the settings page. Talks to the
+// The watch list in the Watch tab (lib/panel.js). Talks to the
 // StashNode server only. Elements are found by data-watch="<role>" inside the given root.
 (() => {
   function popupView({ settings, response, error }) {
@@ -7,11 +7,12 @@
     return { kind: (response?.profiles || []).length ? "list" : "empty" };
   }
 
-  function startWatchList(root) {
+  // onState gets every answer of the server (or none), for the switches above the list.
+  function startWatchList(root, onState = () => {}) {
     const t = (key) => chrome.i18n.getMessage(key);
     const $ = (role) => root.querySelector(`[data-watch="${role}"]`);
-    const PLATFORMS = { instagram: "Instagram", x: "X", tiktok: "TikTok" };
-    const STATUS = { ok: "watchOk", login_required: "watchLoginRequired", error: "watchFailing", waiting: "watchWaiting", paused: "watchPaused" };
+    const PLATFORMS = { instagram: "Instagram", x: "X", tiktok: "TikTok", youtube: "YouTube" };
+    const STATUS = { ok: "watchOk", off: "watchOff", login_required: "watchLoginRequired", error: "watchFailing", waiting: "watchWaiting", paused: "watchPaused" };
     let settings = null;
     let timer = null;
 
@@ -20,7 +21,7 @@
       try {
         response = await fetch(`${settings.serverUrl}${path}`, {
           ...init,
-          headers: StashApi.authHeaders(settings.apiKey),
+          headers: { ...StashApi.authHeaders(settings.apiKey), ...(init.headers || {}) },
           signal: AbortSignal.timeout(15000),
         });
       } catch {
@@ -96,7 +97,7 @@
       const item = document.createElement("li");
       const title = document.createElement("div");
       title.className = "title";
-      title.append(link(profile.profile_url, `@${profile.username}`), ` · ${PLATFORMS[profile.platform] || profile.platform}`);
+      title.append(link(profile.profile_url, profile.display_name || `@${profile.username}`), ` · ${PLATFORMS[profile.platform] || profile.platform}`);
       item.append(title);
       for (const feed of profile.feeds) {
         const line = document.createElement("div");
@@ -142,6 +143,7 @@
       $("error").hidden = view.kind !== "error";
       $("error").textContent = view.message || "";
       $("list").replaceChildren(...(view.kind === "list" ? response.profiles.map(row) : []));
+      onState({ settings, response });
       if (view.kind !== "setup") timer = setTimeout(load, 30000);
     }
 
@@ -150,6 +152,7 @@
       if (area === "local" && (changes.watchChanged || changes.settings)) load();
     });
     load();
+    return { call };
   }
 
   globalThis.StashWatchList = { popupView, startWatchList };

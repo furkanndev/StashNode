@@ -3,7 +3,7 @@
     "message": "StashNode sunucunuz üzerinden videoları ve fotoğrafları bu bilgisayara indirir."
   },
   "actionTitle": {
-    "message": "StashNode takip listesi"
+    "message": "StashNode"
   },
   "menuDownload": {
     "message": "StashNode ile indir"
@@ -34,9 +34,6 @@
   },
   "btnStop": {
     "message": "Durdur"
-  },
-  "optSites": {
-    "message": "Sitelerde indirme düğmesi"
   },
   "optServer": {
     "message": "Sunucu adresi"
@@ -115,9 +112,6 @@
   "watchError": {
     "message": "Hata"
   },
-  "watchTitle": {
-    "message": "Profil takibi"
-  },
   "watchCheck": {
     "message": "Şimdi kontrol et"
   },
@@ -179,7 +173,7 @@
     "message": "gün önce"
   },
   "optWatch": {
-    "message": "Profil takibi"
+    "message": "Bilgisayar bildirimleri"
   },
   "optWatchNotify": {
     "message": "Yeni içerikleri bu bilgisayarda da bildir"
@@ -187,7 +181,22 @@
   "optWatchHint": {
     "message": "Takip listesi ve bildirim kanalları sunucuda; bu anahtar yalnızca bu bilgisayarı etkiler. Bildirimler tarayıcı açıkken, yaklaşık 5 dakikada bir gelir."
   },
-  "optWatchList": {
-    "message": "Takip ettiğin hesaplar"
+  "panelDownload": {
+    "message": "İndirme"
+  },
+  "panelWatch": {
+    "message": "Takip"
+  },
+  "panelDownloadHint": {
+    "message": "Bu tarayıcıdaki indirme düğmesi"
+  },
+  "panelWatchHint": {
+    "message": "Sunucudaki takip. Kapatınca telefon bildirimleri de durur."
+  },
+  "watchOff": {
+    "message": "platform kapalı"
+  },
+  "optConnection": {
+    "message": "Sunucu bağlantısı"
   }
 }

@@ -1,0 +1,35 @@
+/* The two tabs, their switches and the watch list, in the popup and on the settings page. */
+:root { color-scheme: dark; }
+#panel [hidden] { display: none; }
+#panel [role="tablist"] { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: #1c1c1c; }
+#panel [role="tab"] { flex: 1; min-width: 0; margin: 0; padding: 8px 10px; border: 0; border-radius: 7px; background: none; color: #b8b8b8; font: inherit; font-weight: 600; cursor: pointer; }
+#panel [role="tab"][aria-selected="true"] { background: #d1a03e; color: #0d0d0d; }
+#panel [role="tab"]:focus-visible, #panel button:focus-visible, #panel input:focus-visible, #panel a:focus-visible { outline: 2px solid #f3d38c; outline-offset: 2px; }
+#panel .hint { margin: 12px 0 8px; color: #a3a3a3; font-size: 13px; }
+#panel p:empty { display: none; }
+
+#panel .switches { padding: 0 14px; border-radius: 12px; background: #171717; }
+#panel .switches label { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 9px 0; cursor: pointer; }
+#panel .switches label + label { border-top: 1px solid #2a2a2a; }
+#panel .switches input:disabled { opacity: 0.5; cursor: default; }
+
+/* iOS-style switch, also used by the settings page's own switch */
+input[role="switch"] { appearance: none; flex: none; position: relative; box-sizing: border-box; width: 44px; height: 26px; margin: 0; padding: 0; border: 0; border-radius: 26px; background: #55555a; cursor: pointer; transition: background 0.2s; }
+input[role="switch"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+input[role="switch"]:checked { background: #34c759; }
+input[role="switch"]:checked::after { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { input[role="switch"], input[role="switch"]::after { transition: none; } }
+
+#panel .ok { color: #6fcf7a; }
+#panel .bad { color: #ff7b72; }
+#panel .muted { color: #a3a3a3; }
+#panel .watch-list { scrollbar-width: thin; list-style: none; margin: 12px 0 0; padding: 0 14px; border-radius: 12px; background: #171717; }
+#panel .watch-list:empty { display: none; }
+#panel .watch-list li { padding: 11px 0; overflow-wrap: anywhere; }
+#panel .watch-list li + li { border-top: 1px solid #2a2a2a; }
+#panel .watch-list .title { font-weight: 600; }
+#panel .watch-list a { color: #d1a03e; text-decoration: none; }
+#panel .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#panel .actions button { margin: 0; padding: 5px 10px; border: 0; border-radius: 6px; background: #2a2a2a; color: #eee; font: inherit; font-size: 13px; cursor: pointer; }
+#panel .actions button:disabled { opacity: 0.5; cursor: default; }
+#panel .primary { margin: 0; padding: 8px 14px; border: 0; border-radius: 6px; background: #d1a03e; color: #0d0d0d; font: inherit; font-weight: 600; cursor: pointer; }

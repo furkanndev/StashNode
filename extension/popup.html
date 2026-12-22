@@ -3,36 +3,23 @@
 <head>
   <meta charset="utf-8">
   <title>StashNode</title>
+  <link rel="stylesheet" href="lib/panel.css">
   <style>
-    body { width: 360px; margin: 0; padding: 14px 16px; background: #0d0d0d; color: #eee; font: 13px/1.45 system-ui, sans-serif; }
-    h1 { margin: 0 0 10px; color: #d1a03e; font-size: 16px; }
-    [hidden] { display: none !important; }
-    ul { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
-    li { padding: 10px 0; border-top: 1px solid #262626; overflow-wrap: anywhere; }
-    .title { font-weight: 600; }
-    a { color: #d1a03e; text-decoration: none; }
-    .ok { color: #6fcf7a; }
-    .bad { color: #ff7b72; }
-    .muted, #empty, #setupText { color: #a3a3a3; }
-    .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    button { padding: 5px 10px; border: 0; border-radius: 6px; background: #262626; color: #eee; font: inherit; cursor: pointer; }
-    button:disabled { opacity: 0.5; cursor: default; }
-    #setup { background: #d1a03e; color: #0d0d0d; font-weight: 600; }
-    #error, #message { color: #ff7b72; }
-    footer { margin-top: 12px; padding-top: 8px; border-top: 1px solid #262626; }
+    html { overflow-x: hidden; } /* a vertical scrollbar would push the fixed width sideways */
+    body { width: 360px; margin: 0; padding: 12px 14px; box-sizing: border-box; background: #0d0d0d; color: #eee; font: 14px/1.45 system-ui, sans-serif; }
+    /* The browser caps a popup at 600px: the list scrolls, the tabs stay in sight. */
+    .watch-list { max-height: 215px; overflow-y: auto; }
+    footer { margin-top: 12px; padding-top: 10px; border-top: 1px solid #262626; }
+    footer a { color: #d1a03e; text-decoration: none; }
   </style>
 </head>
 <body>
-  <h1 data-i18n="watchTitle"></h1>
-  <p id="setupText" data-watch="setupText" data-i18n="watchSetup" hidden></p>
-  <button type="button" id="setup" data-watch="setup" data-i18n="optionsLink" hidden></button>
-  <p id="error" data-watch="error" role="status" hidden></p>
-  <p id="empty" data-watch="empty" data-i18n="watchEmpty" hidden></p>
-  <ul id="list" data-watch="list"></ul>
-  <p id="message" data-watch="message" role="status"></p>
+  <div id="panel"></div>
   <footer><a href="#" id="options" data-i18n="optionsLink"></a></footer>
   <script src="lib/api.js"></script>
+  <script src="lib/sites.js"></script>
   <script src="lib/watch-list.js"></script>
+  <script src="lib/panel.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

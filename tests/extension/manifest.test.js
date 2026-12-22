@@ -18,6 +18,7 @@ test("every file the manifest and pages name exists", () => {
     ...[...read("options.html").matchAll(/src="([^"]+)"/g)].map((m) => m[1]),
     ...[...read("popup.html").matchAll(/src="([^"]+)"/g)].map((m) => m[1]),
     ...[...read("background.js").matchAll(/"(lib\/[^"]+\.js)"/g)].map((m) => m[1]),
+    ...["options.html", "popup.html"].flatMap((page) => [...read(page).matchAll(/href="([^"#]+)"/g)].map((m) => m[1])),
   ];
   for (const file of named) assert.ok(fs.existsSync(path.join(root, file)), file);
 });
@@ -26,7 +27,7 @@ test("both languages define every message the code asks for", () => {
   const tr = Object.keys(json("_locales/tr/messages.json")).sort();
   assert.deepEqual(Object.keys(json("_locales/en/messages.json")).sort(), tr);
 
-  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js", "popup.js", "popup.html", "lib/watch-list.js"]
+  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js", "popup.js", "popup.html", "lib/watch-list.js", "lib/panel.js"]
     .map(read)
     .join("\n");
   const used = [
@@ -34,6 +35,7 @@ test("both languages define every message the code asks for", () => {
     ...sources.matchAll(/(?:getMessage|\bt)\("(\w+)"/g),
     ...sources.matchAll(/data-i18n="(\w+)"/g),
     ...sources.matchAll(/"(err[A-Z]\w+)"/g),
+    ...read("lib/watch-list.js").matchAll(/: "(watch[A-Z]\w+)"/g), // the status texts
   ].map((m) => m[1]);
   assert.ok(used.length > 10);
   for (const key of used) assert.ok(tr.includes(key), key);
@@ -62,8 +64,8 @@ test("the Instagram media watcher runs inside the page, from the start", () => {
   assert.equal(button.world, undefined); // the button needs the extension's own APIs
 });
 
-test("version is 0.9.1", () => {
-  assert.equal(json("manifest.json").version, "0.9.1");
+test("version is 0.10.0", () => {
+  assert.equal(json("manifest.json").version, "0.10.0");
 });
 
 test("the settings page has the desktop notification switch", () => {
@@ -74,12 +76,17 @@ test("the settings page has the desktop notification switch", () => {
   assert.match(page, /data-i18n="optWatchHint"/);
 });
 
-test("the popup and the settings page both show the watch list", () => {
+test("the popup and the settings page show the same two tabs", () => {
   for (const page of ["popup.html", "options.html"]) {
     const html = read(page);
-    for (const role of ["list", "empty", "error", "message"]) assert.match(html, new RegExp(`data-watch="${role}"`), `${page} ${role}`);
-    assert.match(html, /src="lib\/watch-list.js"/, page);
+    assert.match(html, /<div id="panel"><\/div>/, page);
+    assert.match(html, /href="lib\/panel.css"/, page);
+    const scripts = [...html.matchAll(/src="([^"]+)"/g)].map((m) => m[1]);
+    const needed = ["lib/api.js", "lib/sites.js", "lib/watch-list.js", "lib/panel.js"];
+    assert.deepEqual(scripts.slice(0, 4), needed, page);
   }
+  const panel = read("lib/panel.js");
+  for (const role of ["setup", "setupText", "list", "empty", "error", "message"]) assert.match(panel, new RegExp(`"data-watch": "${role}"`), role);
 });
 
 test("every watched site has the watch button and what it needs", () => {

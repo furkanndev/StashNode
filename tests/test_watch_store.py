@@ -189,3 +189,29 @@ def test_max_item_id(store: WatchStore) -> None:
     p = store.add_profile(ProfileRef("tiktok", "z"), NOW)
     [item] = store.add_items(p.id, [_item("posts:1")], "silent", NOW)
     assert store.max_item_id() == item.id
+
+
+def test_cap_next_checks_leaves_backoff_alone(store: WatchStore) -> None:
+    p = store.add_profile(ProfileRef("instagram", "ayse"), NOW)
+    fine, failing = store.feeds_of(p.id)
+    far = "2026-12-23T00:00:00+00:00"
+    _save(store, fine.id, next_check_at=far)
+    _save(store, failing.id, next_check_at=far, failures=2, success=False)
+    store.cap_next_checks(LATER)
+    assert [f.next_check_at for f in store.feeds_of(p.id)] == [LATER, far]
+    store.cap_next_checks(far)  # never pushes a check back
+    assert store.feeds_of(p.id)[0].next_check_at == LATER
+
+
+def test_recheck_login_only_touches_waiting_feeds_of_the_platform(store: WatchStore) -> None:
+    insta = store.add_profile(ProfileRef("instagram", "ayse"), NOW)
+    x = store.add_profile(ProfileRef("x", "m"), NOW)
+    posts, stories = store.feeds_of(insta.id)
+    _save(store, posts.id)
+    _save(store, stories.id, needs_login=True, success=False)
+    _save(store, store.feeds_of(x.id)[0].id, needs_login=True, success=False)
+    store.recheck_login("instagram", NOW)
+    assert [f.id for f in store.due_feeds(NOW)] == [stories.id]
+    _save(store, posts.id, last_error_auth=True, failures=3, success=False)
+    store.recheck_login("instagram", NOW)
+    assert {f.id for f in store.due_feeds(NOW)} == {posts.id, stories.id}

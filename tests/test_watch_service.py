@@ -387,3 +387,130 @@ def test_rate_limit_does_not_retry_with_cookie(env) -> None:
     assert ("instagram", "ayse", "posts", True) not in env.fetcher.calls
     posts = [f for f in env.store.feeds_of(p.id) if f.kind == "posts"][0]
     assert posts.failures == 1
+
+
+# Settings changed on the web page while the service runs
+
+
+async def until(condition, tries: int = 200) -> None:
+    for _ in range(tries):
+        if condition():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("did not happen")
+
+
+def changed(env, **values):
+    from dataclasses import replace
+
+    return replace(env.svc.settings, **values)
+
+
+def test_apply_uses_the_new_channels(env) -> None:
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+    other = FakeChannel("telegram")
+    run(env.svc.apply(changed(env, watch_enabled=False), [other]))
+    env.fetcher.set("tiktok", "zeynep", "posts", [entry("posts:9", hours_after_start=2)])
+    later(env)
+    run(env.svc.check_feed(env.store.feeds_of(1)[0]))
+    run(env.svc.deliver_pending())
+    assert env.channel.sent == [] and len(other.sent) == 1
+    assert env.svc.channel_names == ["telegram"]
+
+
+def test_shorter_interval_pulls_checks_in(env) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+
+    async def go():
+        await env.svc.apply(changed(env, watch_interval_minutes=15), [env.channel])
+        await env.svc.stop()
+
+    run(go())
+    limit = (START + timedelta(minutes=15)).isoformat(timespec="seconds")
+    assert {f.next_check_at for f in env.store.feeds_of(p.id)} == {limit}
+
+
+def test_disable_lets_the_running_check_finish_and_stops(env) -> None:
+    import threading
+
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    started, release = threading.Event(), threading.Event()
+
+    def slow():
+        started.set()
+        release.wait(5)
+        return [entry("posts:1")]
+
+    env.fetcher.set("tiktok", "zeynep", "posts", slow)
+
+    async def go():
+        await env.svc.start()
+        env.store.reschedule_profile(p.id, START.isoformat(timespec="seconds"))
+        env.svc._wake.set()
+        await until(started.is_set)
+        await env.svc.apply(changed(env, watch_enabled=False), [env.channel])
+        release.set()
+        await until(env.svc._task.done)
+
+    run(go())
+    posts, stories = env.store.feeds_of(p.id)
+    assert posts.baseline_done and env.store.known_keys(p.id, "posts") == {"posts:1"}
+    assert not stories.baseline_done
+    assert [kind for _, _, kind, _ in env.fetcher.calls] == ["posts"]
+
+
+def test_disable_then_enable_keeps_one_loop_and_one_notification(env) -> None:
+    import threading
+
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+    started, release = threading.Event(), threading.Event()
+
+    def slow():
+        started.set()
+        release.wait(5)
+        return [entry("posts:9", hours_after_start=2)]
+
+    env.fetcher.set("tiktok", "zeynep", "posts", slow)
+
+    async def go():
+        await env.svc.start()
+        task = env.svc._task
+        env.store.reschedule_profile(p.id, START.isoformat(timespec="seconds"))
+        env.svc._wake.set()
+        await until(started.is_set)
+        await env.svc.apply(changed(env, watch_enabled=False), [env.channel])
+        await env.svc.apply(changed(env, watch_enabled=True), [env.channel])
+        assert env.svc._task is task
+        release.set()
+        await until(lambda: env.channel.sent)
+        await asyncio.sleep(0.05)
+        assert not task.done()
+        await env.svc.stop()
+
+    run(go())
+    assert len(env.channel.sent) == 1
+
+
+def test_enable_when_started_disabled(env) -> None:
+    async def go():
+        await env.svc.apply(changed(env, watch_enabled=False), [])
+        await env.svc.start()
+        assert env.svc._task is None
+        await env.svc.apply(changed(env, watch_enabled=True), [])
+        assert not env.svc._task.done()
+        await env.svc.stop()
+
+    run(go())
+
+
+def test_cookie_changed_makes_waiting_feeds_due(env) -> None:
+    p = env.svc.add_profile("https://www.instagram.com/ayse/")
+    run(env.svc.run_due_once())
+    env.svc.cookie_changed("x")
+    assert env.store.due_feeds(START.isoformat(timespec="seconds")) == []
+    env.svc.cookie_changed("instagram")
+    assert [f.kind for f in env.store.due_feeds(START.isoformat(timespec="seconds"))] == ["stories"]
+    assert env.svc._wake.is_set() and p.username == "ayse"

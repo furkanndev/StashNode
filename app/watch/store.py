@@ -257,6 +257,24 @@ class WatchStore:
             self._conn.execute("UPDATE watch_feeds SET next_check_at = ? WHERE next_check_at < ?", (at, at))
             self._conn.commit()
 
+    def cap_next_checks(self, at: str) -> None:
+        """No healthy feed waits longer than this; failing feeds keep their backoff."""
+        with self._lock:
+            self._conn.execute(
+                "UPDATE watch_feeds SET next_check_at = ? WHERE failures = 0 AND next_check_at > ?", (at, at)
+            )
+            self._conn.commit()
+
+    def recheck_login(self, platform: Platform, at: str) -> None:
+        """Check the platform's feeds that stopped for want of a (working) login."""
+        with self._lock:
+            self._conn.execute(
+                "UPDATE watch_feeds SET next_check_at = ? WHERE (needs_login = 1 OR last_error_auth = 1) "
+                "AND profile_id IN (SELECT id FROM watched_profiles WHERE platform = ?)",
+                (at, platform),
+            )
+            self._conn.commit()
+
     def reschedule_profile(self, profile_id: int, at: str) -> None:
         with self._lock:
             self._conn.execute("UPDATE watch_feeds SET next_check_at = ? WHERE profile_id = ?", (at, profile_id))

@@ -132,8 +132,22 @@ class WatchService:
             pass
         self._task = None
 
+    async def apply(self, settings: Settings, channels: list[Channel]) -> None:
+        """Take over new settings while running.
+
+        Switching off does not cancel the task: a notification already sent but not yet recorded
+        would be sent again later. The loop ends by itself after the work in hand.
+        """
+        shorter = settings.watch_interval_minutes < self.settings.watch_interval_minutes
+        self.settings = settings
+        self.channels = channels
+        if shorter:
+            self.store.cap_next_checks(_iso(self._clock() + timedelta(minutes=settings.watch_interval_minutes)))
+        self._wake.set()
+        await self.start()
+
     async def _loop(self) -> None:
-        while True:
+        while self.enabled:
             try:
                 await self.run_due_once()
             except asyncio.CancelledError:
@@ -168,6 +182,11 @@ class WatchService:
         self._wake.set()
         return True
 
+    def cookie_changed(self, platform: Platform) -> None:
+        """A new watch cookie arrived: feeds waiting for a login are checked now."""
+        self.store.recheck_login(platform, _iso(self._clock()))
+        self._wake.set()
+
     def send_test(self) -> dict[str, str | None]:
         return deliver(self.channels, test_notification())
 
@@ -178,6 +197,8 @@ class WatchService:
         for index, feed in enumerate(due):
             if index:
                 await self._sleep(self._rand.uniform(*GAP_SECONDS))
+                if not self.enabled:
+                    break
             current = self.store.get_feed(feed.id)
             profile = self.store.get_profile(feed.profile_id)
             if current is None or profile is None or profile.paused:

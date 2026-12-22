@@ -26,7 +26,13 @@ from app.watch.notify import (
     summary_notification,
     test_notification,
 )
-from app.watch.profiles import Platform, feed_requires_cookie, parse_profile_url
+from app.watch.profiles import (
+    COOKIE_PLATFORMS,
+    WATCHED_PLATFORMS,
+    Platform,
+    feed_requires_cookie,
+    parse_profile_url,
+)
 from app.watch.store import Feed, NewItem, Profile, WatchStore
 
 logger = logging.getLogger("stashnode.watch")
@@ -40,7 +46,6 @@ PRUNE_EVERY = timedelta(hours=1)
 FAILURES_BEFORE_ALERT = 3
 GAP_SECONDS = (20.0, 60.0)
 MAX_IDLE_SECONDS = 60.0
-WATCHED_PLATFORMS: tuple[Platform, ...] = ("instagram", "x", "tiktok")
 
 
 def _utcnow() -> datetime:
@@ -105,14 +110,14 @@ class WatchService:
         return find_cookie_file(platform, self.settings.watch_cookies_dir)
 
     def cookie_status(self) -> dict[str, bool]:
-        return {platform: self.cookie_file(platform) is not None for platform in WATCHED_PLATFORMS}
+        return {platform: self.cookie_file(platform) is not None for platform in COOKIE_PLATFORMS}
 
     def feed_status(self, feed: Feed, paused: bool) -> FeedStatus:
         if paused:
             return "paused"
         if not self.platform_on(feed.platform):
             return "off"
-        if feed.needs_login:
+        if feed.needs_login and feed.platform in COOKIE_PLATFORMS:
             return "login_required"
         if feed.failures > 0:
             return "error"
@@ -125,6 +130,10 @@ class WatchService:
     async def start(self) -> None:
         if not self.enabled or (self._task is not None and not self._task.done()):
             return
+        # Older versions wanted a cookie here; what they left waiting for one is checked again.
+        for platform in WATCHED_PLATFORMS:
+            if platform not in COOKIE_PLATFORMS:
+                self.store.recheck_login(platform, _iso(self._clock()))
         # A restart should not fire every check at once.
         self.store.delay_feeds_until(_iso(self._clock() + STARTUP_DELAY))
         self._task = asyncio.create_task(self._loop(), name="stashnode-watch")
@@ -238,8 +247,17 @@ class WatchService:
         if profile is None:
             return
         now = self._clock()
-        cookie = self.cookie_file(feed.platform)
 
+        if feed.platform not in COOKIE_PLATFORMS:
+            try:
+                entries = await self._fetch(feed, None)
+            except FeedFetchError as exc:
+                await self._failed(feed, profile, FeedFetchError(str(exc), auth=False), now)
+                return
+            await self._succeeded(feed, profile, entries, now)
+            return
+
+        cookie = self.cookie_file(feed.platform)
         if feed_requires_cookie(feed.platform, feed.kind):
             if cookie is None:
                 self._save_needs_login(feed, now)
@@ -335,7 +353,9 @@ class WatchService:
         failures = feed.failures + 1
         reason = str(exc)
         alert: Notification | None = None
-        if failures >= FAILURES_BEFORE_ALERT and not feed.error_notified:
+        # TikTok often hides stories from visitors: shown in the list, not worth an alert.
+        quiet = (feed.platform, feed.kind) == ("tiktok", "stories")
+        if not quiet and failures >= FAILURES_BEFORE_ALERT and not feed.error_notified:
             if not exc.auth:
                 if not self._sibling_alerted(feed):
                     alert = failing_notification(profile, reason.split(" (Detay:", 1)[0])
@@ -350,7 +370,7 @@ class WatchService:
             last_error_auth=exc.auth,
             needs_login=False,
             # Marked even when the alert itself fails, so it is not repeated every round.
-            error_notified=feed.error_notified or failures >= FAILURES_BEFORE_ALERT,
+            error_notified=not quiet and (feed.error_notified or failures >= FAILURES_BEFORE_ALERT),
             baseline_done=feed.baseline_done,
             success=False,
         )
@@ -386,7 +406,7 @@ class WatchService:
         )
         if saved is None or not feed.error_notified:
             return
-        if not feed.last_error_auth:
+        if not feed.last_error_auth or feed.platform not in COOKIE_PLATFORMS:
             if not self._sibling_alerted(feed):
                 await self._send(recovered_notification(profile))
         elif not self._other_auth_alerts(feed.platform, feed.id):

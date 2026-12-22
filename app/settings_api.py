@@ -27,7 +27,8 @@ from app.settings_store import (
     effective_settings,
 )
 from app.watch.notify import NotifyError, build_channels, find_telegram_chats
-from app.watch.service import WATCHED_PLATFORMS, WatchService
+from app.watch.profiles import COOKIE_PLATFORMS
+from app.watch.service import WatchService
 
 Group = Literal["ntfy", "telegram", "watch"]
 Scope = Literal["watch", "download"]
@@ -129,7 +130,7 @@ _VALUES: dict[str, Callable[[dict[str, Any], Settings], dict[str, str | None]]] 
 
 
 def _platforms(scope: Scope) -> tuple[str, ...]:
-    return WATCHED_PLATFORMS if scope == "watch" else tuple(SITES)
+    return COOKIE_PLATFORMS if scope == "watch" else tuple(SITES)
 
 
 def _folder(base: Settings, scope: Scope) -> Path:

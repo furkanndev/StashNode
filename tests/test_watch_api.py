@@ -46,7 +46,7 @@ def test_watch_crud_flow(tmp_path: Path) -> None:
 
         state = client.get("/watch").json()
         assert state["enabled"] is False and state["interval_minutes"] == 45
-        assert state["channels"] == [] and state["cookies"] == {"instagram": False, "x": False, "tiktok": False}
+        assert state["channels"] == [] and state["cookies"] == {"instagram": False}
         assert [p["username"] for p in state["profiles"]] == ["ayse"]
 
         pid = profile["id"]

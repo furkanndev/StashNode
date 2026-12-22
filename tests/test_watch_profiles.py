@@ -35,7 +35,7 @@ def test_feed_tables() -> None:
     assert feeds_for("x") == ("posts",)
     assert feeds_for("tiktok") == ("posts", "stories")
     assert feed_requires_cookie("instagram", "stories")
-    assert feed_requires_cookie("x", "posts")
+    assert not feed_requires_cookie("x", "posts")
     assert not feed_requires_cookie("instagram", "posts")
     assert not feed_requires_cookie("tiktok", "stories")
     assert feed_source_url("instagram", "ayse", "stories") == "https://www.instagram.com/stories/ayse/"

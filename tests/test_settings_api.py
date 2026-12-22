@@ -101,7 +101,7 @@ def test_empty_settings(client: TestClient) -> None:
     assert body["watch"] == {"enabled": False, "interval_minutes": 45, "source": "env"}
     missing = {"state": "missing", "expires_at": None}
     assert body["cookies"] == {
-        "watch": dict.fromkeys(["instagram", "x", "tiktok"], missing),
+        "watch": {"instagram": missing},
         "download": dict.fromkeys(["instagram", "x", "tiktok", "facebook", "youtube"], missing),
     }
 
@@ -113,8 +113,8 @@ def test_secrets_never_come_back(client: TestClient, caplog) -> None:
         client.put("/settings/telegram", json={"bot_token": BOT, "chat_id": "42"}),
         client.put("/settings/telegram", json={"bot_token": BOT + " bozuk", "chat_id": "42"}),
         client.put("/settings/cookies/watch/instagram", json={"text": COOKIE}),
-        client.put("/settings/cookies/watch/x", json={"text": COOKIE}),
-        client.put("/settings/cookies/watch/x", json=[COOKIE]),
+        client.put("/settings/cookies/download/x", json={"text": COOKIE}),
+        client.put("/settings/cookies/watch/instagram", json=[COOKIE]),
         client.post("/settings/login", json={"password": [PASSWORD]}),
         client.get("/settings"),
     ]
@@ -233,16 +233,23 @@ def test_cookie_upload_status_delete(client: TestClient, tmp_path: Path) -> None
 
 
 def test_watch_cookie_upload_makes_waiting_feeds_due(client: TestClient) -> None:
-    client.post("/watch/profiles", json={"url": "https://x.com/mehmet"})
+    client.post("/watch/profiles", json={"url": "https://www.instagram.com/ayse/"})
     store = client.app.state.watch.store
-    [feed] = store.feeds_of(1)
+    feed = store.feeds_of(1)[1]
+    assert feed.kind == "stories"
     far = "2099-01-01T00:00:00+00:00"
     store.save_check(feed.id, now=far, next_check_at=far, failures=0, last_error=None, last_error_auth=False,
                      needs_login=True, error_notified=False, baseline_done=False, success=False)
-    client.put("/settings/cookies/download/x", json={"text": X_COOKIE})
-    assert store.feeds_of(1)[0].next_check_at == far
-    client.put("/settings/cookies/watch/x", json={"text": X_COOKIE})
-    assert store.feeds_of(1)[0].next_check_at < far
+    client.put("/settings/cookies/download/instagram", json={"text": COOKIE})
+    assert store.feeds_of(1)[1].next_check_at == far
+    client.put("/settings/cookies/watch/instagram", json={"text": COOKIE})
+    assert store.feeds_of(1)[1].next_check_at < far
+
+
+def test_watch_takes_no_cookie_but_instagrams(client: TestClient) -> None:
+    for site in ("x", "tiktok"):
+        assert client.put(f"/settings/cookies/watch/{site}", json={"text": X_COOKIE}).status_code == 404
+    assert client.put("/settings/cookies/download/x", json={"text": X_COOKIE}).status_code == 200
 
 
 def test_oversized_cookie_is_refused(client: TestClient) -> None:

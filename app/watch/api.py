@@ -10,8 +10,8 @@ from pydantic import BaseModel
 
 from app.watch.detect import SUMMARY_THRESHOLD
 from app.watch.notify import item_notification, summary_notification
-from app.watch.profiles import ProfileURLError, profile_url
-from app.watch.service import WATCHED_PLATFORMS, WatchService
+from app.watch.profiles import WATCHED_PLATFORMS, ProfileURLError, profile_url
+from app.watch.service import WatchService
 from app.watch.store import DuplicateProfileError, Profile
 
 

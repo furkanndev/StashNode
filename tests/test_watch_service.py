@@ -159,10 +159,74 @@ def test_missing_required_cookie_skips_fetch_and_marks_login(env) -> None:
 
 
 def test_required_cookie_used_when_present(env) -> None:
-    env.cookie("x")
-    env.svc.add_profile("https://x.com/mehmet")
+    env.cookie("instagram")
+    env.svc.add_profile("https://www.instagram.com/ayse/")
     run(env.svc.run_due_once())
-    assert env.fetcher.calls == [("x", "mehmet", "posts", True)]
+    assert ("instagram", "ayse", "stories", True) in env.fetcher.calls
+    assert ("instagram", "ayse", "stories", False) not in env.fetcher.calls
+
+
+def test_x_and_tiktok_never_get_a_cookie(env) -> None:
+    for platform in ("x", "tiktok"):
+        env.cookie(platform)
+    x = env.svc.add_profile("https://x.com/mehmet")
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    env.fetcher.set("x", "mehmet", "posts", FeedFetchError("login required", auth=True))
+    env.fetcher.set("tiktok", "zeynep", "posts", FeedFetchError("login required", auth=True))
+    run(env.svc.run_due_once())
+    assert len(env.fetcher.calls) == 3 and not any(used for *_, used in env.fetcher.calls)
+    feed = _posts_feed(env, x)
+    assert feed.failures == 1 and not feed.needs_login and not feed.last_error_auth
+    assert feed.next_check_at == (START + timedelta(minutes=90)).isoformat(timespec="seconds")
+    assert env.svc.feed_status(feed, paused=False) == "error"
+    assert (env.settings.watch_cookies_dir / "x.txt").is_file()
+
+
+def test_blocked_tiktok_stories_send_no_alert_and_hide_none(env) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    env.fetcher.set("tiktok", "zeynep", "stories", FeedFetchError("login required", auth=True))
+    for _ in range(4):
+        run(env.svc.run_due_once())
+        later(env, 7)
+    assert env.channel.sent == []
+    assert env.svc.feed_status(_posts_feed(env, p), paused=False) == "ok"
+    env.fetcher.set("tiktok", "zeynep", "posts", FeedFetchError("profil bulunamadı", auth=False))
+    for _ in range(3):
+        run(env.svc.run_due_once())
+        later(env, 7)
+    assert env.channel.bodies == ["@zeynep (TikTok) kontrol edilemiyor: profil bulunamadı"]
+    env.fetcher.set("tiktok", "zeynep", "stories", [])
+    run(env.svc.run_due_once())
+    assert len(env.channel.sent) == 1  # the stories never had an alert to take back
+
+
+def _old_x_feed(env, **values):
+    """An X feed as the version that asked for an X cookie left it."""
+    p = env.svc.add_profile("https://x.com/mehmet")
+    fields = dict(now="2026-12-22T09:00:00+00:00", next_check_at="2026-12-22T16:00:00+00:00", failures=0,
+                  last_error=None, last_error_auth=False, needs_login=False, error_notified=False,
+                  baseline_done=False, success=False)
+    env.store.save_check(_posts_feed(env, p).id, **{**fields, **values})
+    return p
+
+
+def test_x_feed_waiting_for_a_login_starts_after_the_update(env) -> None:
+    p = _old_x_feed(env, needs_login=True)
+    assert env.svc.feed_status(_posts_feed(env, p), paused=False) == "waiting"
+
+    async def go():
+        await env.svc.start()
+        await env.svc.stop()
+
+    run(go())
+    assert _posts_feed(env, p).next_check_at == (START + timedelta(seconds=120)).isoformat(timespec="seconds")
+
+
+def test_x_feed_with_an_old_cookie_alert_recovers_by_name(env) -> None:
+    _old_x_feed(env, failures=3, last_error="401", last_error_auth=True, error_notified=True, baseline_done=True)
+    later(env, 7)
+    run(env.svc.run_due_once())
+    assert env.channel.bodies == ["@mehmet (X) tekrar çalışıyor"]
 
 
 def test_optional_cookie_retry_on_auth(env) -> None:
@@ -199,22 +263,22 @@ def test_third_failure_notifies_once_then_recovers(env) -> None:
 
 
 def test_auth_failures_one_alert_per_platform(env) -> None:
-    env.cookie("x")
-    env.svc.add_profile("https://x.com/a")
-    env.svc.add_profile("https://x.com/b")
+    env.cookie("instagram")
+    env.svc.add_profile("https://www.instagram.com/a/")
+    env.svc.add_profile("https://www.instagram.com/b/")
     for user in ("a", "b"):
-        env.fetcher.set("x", user, "posts", FeedFetchError("HTTP 401 unauthorized", auth=True), cookie=True)
+        env.fetcher.set("instagram", user, "stories", FeedFetchError("HTTP 401 unauthorized", auth=True), cookie=True)
     for _ in range(4):
         run(env.svc.run_due_once())
         later(env, 7)
-    assert env.channel.bodies == ["X cookie'si geçersiz olabilir: config/cookies/watch/x.txt"]
-    env.fetcher.set("x", "a", "posts", [], cookie=True)
+    assert env.channel.bodies == ["Instagram cookie'si geçersiz olabilir: config/cookies/watch/instagram.txt"]
+    env.fetcher.set("instagram", "a", "stories", [], cookie=True)
     run(env.svc.run_due_once())
     assert len(env.channel.sent) == 1  # b is still failing
-    env.fetcher.set("x", "b", "posts", [], cookie=True)
+    env.fetcher.set("instagram", "b", "stories", [], cookie=True)
     later(env, 7)
     run(env.svc.run_due_once())
-    assert env.channel.bodies[-1] == "X cookie'si yeniden çalışıyor"
+    assert env.channel.bodies[-1] == "Instagram cookie'si yeniden çalışıyor"
 
 
 def test_channel_failure_keeps_pending_then_delivers(env) -> None:
@@ -338,7 +402,6 @@ def test_send_test_reports_channels(env) -> None:
 def test_feed_error_inside_check_is_isolated_and_rescheduled(env, monkeypatch) -> None:
     a = env.svc.add_profile("https://x.com/a")
     env.svc.add_profile("https://www.tiktok.com/@zeynep")
-    env.cookie("x")
     real = env.svc._succeeded
 
     async def boom(feed, profile, entries, now):

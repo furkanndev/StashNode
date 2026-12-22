@@ -12,6 +12,10 @@ from app.url_utils import UnsupportedURLError, _extract_first_url, _strip_host_p
 Platform = Literal["instagram", "x", "tiktok"]
 FeedKind = Literal["posts", "stories"]
 
+WATCHED_PLATFORMS: tuple[Platform, ...] = ("instagram", "x", "tiktok")
+# Every other platform is only ever read signed out.
+COOKIE_PLATFORMS: tuple[Platform, ...] = ("instagram",)
+
 PLATFORM_LABEL: dict[str, str] = {"instagram": "Instagram", "x": "X", "tiktok": "TikTok"}
 
 _PROFILE_HINT = "Profil linki girin (ör. instagram.com/kullanici, x.com/kullanici, tiktok.com/@kullanici)."
@@ -85,7 +89,7 @@ def feeds_for(platform: Platform) -> tuple[FeedKind, ...]:
 
 
 def feed_requires_cookie(platform: Platform, feed: FeedKind) -> bool:
-    return (platform, feed) in {("instagram", "stories"), ("x", "posts")}
+    return (platform, feed) == ("instagram", "stories")
 
 
 def profile_url(platform: Platform, username: str) -> str:

@@ -18,6 +18,7 @@
     .sites input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 15%), 0 3px 1px rgb(0 0 0 / 6%); transition: transform 0.25s; }
     .sites input:checked { background: #34c759; }
     .sites input:checked::after { transform: translateX(20px); }
+    .hint { color: #a3a3a3; font-size: 13px; margin: 8px 0 0; }
     .sites input:focus-visible { outline: 2px solid #d1a03e; outline-offset: 2px; }
   </style>
 </head>
@@ -34,6 +35,11 @@
   <p id="status" role="status"></p>
   <h2 data-i18n="optSites"></h2>
   <div class="sites" id="sites"></div>
+  <h2 data-i18n="optWatch"></h2>
+  <div class="sites">
+    <label><span data-i18n="optWatchNotify"></span><input type="checkbox" role="switch" id="watchNotify"></label>
+  </div>
+  <p class="hint" data-i18n="optWatchHint"></p>
   <script src="lib/api.js"></script>
   <script src="lib/sites.js"></script>
   <script src="options.js"></script>

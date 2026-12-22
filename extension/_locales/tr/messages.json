@@ -180,5 +180,14 @@
   },
   "watchDays": {
     "message": "gün önce"
+  },
+  "optWatch": {
+    "message": "Profil takibi"
+  },
+  "optWatchNotify": {
+    "message": "Yeni içerikleri bu bilgisayarda da bildir"
+  },
+  "optWatchHint": {
+    "message": "Takip listesi ve bildirim kanalları sunucuda; bu anahtar yalnızca bu bilgisayarı etkiler. Bildirimler tarayıcı açıkken, yaklaşık 5 dakikada bir gelir."
   }
 }

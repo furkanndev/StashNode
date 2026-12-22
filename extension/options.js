@@ -29,6 +29,17 @@ chrome.storage.local.get("sites").then(({ sites = {} }) => {
   }
 });
 
+// Desktop notifications for profile watch. Switching them back on starts from now: what came
+// in while they were off is not shown.
+const watchNotify = document.getElementById("watchNotify");
+chrome.storage.local.get("watchNotify").then((stored) => {
+  watchNotify.checked = stored.watchNotify !== false;
+});
+watchNotify.addEventListener("change", async () => {
+  await chrome.storage.local.set({ watchNotify: watchNotify.checked });
+  if (watchNotify.checked) await chrome.storage.local.remove("watchCursor");
+});
+
 // Asks for access to this one server (must run inside a click), then saves.
 async function save() {
   const serverUrl = StashApi.normalizeServerUrl(server.value);

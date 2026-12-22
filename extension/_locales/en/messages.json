@@ -180,5 +180,14 @@
   },
   "watchDays": {
     "message": "d ago"
+  },
+  "optWatch": {
+    "message": "Profile watch"
+  },
+  "optWatchNotify": {
+    "message": "Also notify me about new items on this computer"
+  },
+  "optWatchHint": {
+    "message": "The watch list and notification channels live on the server; this switch only affects this computer. Notifications arrive about every 5 minutes while the browser is open."
   }
 }

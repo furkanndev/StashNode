@@ -61,3 +61,15 @@ test("the Instagram media watcher runs inside the page, from the start", () => {
   assert.ok(button.js.indexOf("lib/instagram-story.js") < button.js.indexOf("content/instagram.js"));
   assert.equal(button.world, undefined); // the button needs the extension's own APIs
 });
+
+test("version is 0.9.0", () => {
+  assert.equal(json("manifest.json").version, "0.9.0");
+});
+
+test("the settings page has the desktop notification switch", () => {
+  const page = read("options.html");
+  assert.match(page, /id="watchNotify"/);
+  assert.match(page, /data-i18n="optWatch"/);
+  assert.match(page, /data-i18n="optWatchNotify"/);
+  assert.match(page, /data-i18n="optWatchHint"/);
+});

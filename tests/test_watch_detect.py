@@ -1,9 +1,10 @@
 """New-item decisions and check scheduling for profile watch."""
 
 import random
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
-from app.watch.detect import FeedEntry, as_utc, classify, next_check_at
+from app.watch.detect import FeedEntry, as_utc, classify, newest_posts, next_check_at
 
 NOW = datetime(2026, 12, 22, 10, tzinfo=timezone.utc)
 ADDED = datetime(2026, 12, 22, 9, tzinfo=timezone.utc)
@@ -71,3 +72,41 @@ def test_backoff_doubles_and_caps_at_6h() -> None:
 def test_backoff_does_not_overflow_after_many_failures() -> None:
     for failures in (35, 40, 1000):
         assert next_check_at(NOW, 45, failures, random.Random(0)) - NOW == timedelta(hours=6)
+
+
+def _posts(count: int, *, start: int = 1) -> list[FeedEntry]:
+    """posts:<n>, each a minute newer than the one before, newest first."""
+    return [_entry(f"posts:{n}", NOW + timedelta(minutes=n)) for n in range(start + count - 1, start - 1, -1)]
+
+
+def _keys(entries: list[FeedEntry]) -> set[str]:
+    return {e.key for e in entries}
+
+
+def test_only_five_newest_posts_are_new() -> None:
+    result = classify(_posts(8), set(), baseline_done=True, added_at=ADDED)
+    assert _keys(result.new) == {f"posts:{n}" for n in (8, 7, 6, 5, 4)}
+    assert _keys(result.silent) == {"posts:3", "posts:2", "posts:1"}
+
+
+def test_pinned_old_posts_do_not_take_a_place() -> None:
+    pinned = [_entry(f"posts:old{n}", datetime(2025, 1, n, tzinfo=timezone.utc)) for n in (1, 2, 3)]
+    result = classify(pinned + _posts(5), set(), baseline_done=True, added_at=ADDED)
+    assert _keys(result.new) == _keys(_posts(5)) and _keys(result.silent) == _keys(pinned)
+
+
+def test_undated_posts_come_last() -> None:
+    undated = [_entry("posts:a"), _entry("posts:b")]
+    assert newest_posts(undated + _posts(4)) == _keys(_posts(4)) | {"posts:a"}
+
+
+def test_all_stories_count() -> None:
+    stories = [replace(e, key=f"stories:{n}", kind="stories") for n, e in enumerate(_posts(8))]
+    assert len(classify(stories, set(), baseline_done=True, added_at=ADDED).new) == 8
+
+
+def test_sixth_post_is_not_news_after_a_deletion() -> None:
+    posts = _posts(6)
+    first = classify(posts, set(), baseline_done=True, added_at=ADDED)
+    known = _keys(first.new) | _keys(first.silent)
+    assert classify(posts[1:], known, baseline_done=True, added_at=ADDED).new == []

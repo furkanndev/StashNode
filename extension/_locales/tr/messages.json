@@ -3,7 +3,7 @@
     "message": "StashNode sunucunuz üzerinden videoları ve fotoğrafları bu bilgisayara indirir."
   },
   "actionTitle": {
-    "message": "StashNode ayarları"
+    "message": "StashNode takip listesi"
   },
   "menuDownload": {
     "message": "StashNode ile indir"
@@ -117,5 +117,68 @@
   },
   "watchError": {
     "message": "Hata"
+  },
+  "watchTitle": {
+    "message": "Profil takibi"
+  },
+  "watchCheck": {
+    "message": "Şimdi kontrol et"
+  },
+  "watchPause": {
+    "message": "Duraklat"
+  },
+  "watchResume": {
+    "message": "Devam et"
+  },
+  "watchRemove": {
+    "message": "Sil"
+  },
+  "watchRemoveAsk": {
+    "message": "Bu hesap takipten çıkarılsın mı?"
+  },
+  "watchEmpty": {
+    "message": "Henüz takip edilen hesap yok. Bir profil sayfasında 'Takip et' düğmesine basın."
+  },
+  "watchSetup": {
+    "message": "Önce StashNode sunucusunun adresini girin."
+  },
+  "optionsLink": {
+    "message": "Ayarlar"
+  },
+  "watchPosts": {
+    "message": "Postlar"
+  },
+  "watchStories": {
+    "message": "Story'ler"
+  },
+  "watchOk": {
+    "message": "çalışıyor"
+  },
+  "watchLoginRequired": {
+    "message": "giriş gerekiyor"
+  },
+  "watchFailing": {
+    "message": "hata"
+  },
+  "watchWaiting": {
+    "message": "ilk kontrol bekleniyor"
+  },
+  "watchPaused": {
+    "message": "duraklatıldı"
+  },
+  "watchLastFound": {
+    "message": "Son bulunan"
+  },
+  "watchNever": {
+    "message": "henüz yok"
+  },
+  "watchMinutes": {
+    "message": "dk önce"
+  },
+  "watchHours": {
+    "message": "sa önce"
+  },
+  "watchDays": {
+    "message": "gün önce"
   }
 }

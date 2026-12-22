@@ -3,7 +3,7 @@
     "message": "Download videos and photos to this computer through your StashNode server."
   },
   "actionTitle": {
-    "message": "StashNode settings"
+    "message": "StashNode watch list"
   },
   "menuDownload": {
     "message": "Download with StashNode"
@@ -117,5 +117,68 @@
   },
   "watchError": {
     "message": "Error"
+  },
+  "watchTitle": {
+    "message": "Profile watch"
+  },
+  "watchCheck": {
+    "message": "Check now"
+  },
+  "watchPause": {
+    "message": "Pause"
+  },
+  "watchResume": {
+    "message": "Resume"
+  },
+  "watchRemove": {
+    "message": "Remove"
+  },
+  "watchRemoveAsk": {
+    "message": "Stop watching this account?"
+  },
+  "watchEmpty": {
+    "message": "No accounts are watched yet. Press 'Watch' on a profile page."
+  },
+  "watchSetup": {
+    "message": "Enter the address of your StashNode server first."
+  },
+  "optionsLink": {
+    "message": "Settings"
+  },
+  "watchPosts": {
+    "message": "Posts"
+  },
+  "watchStories": {
+    "message": "Stories"
+  },
+  "watchOk": {
+    "message": "working"
+  },
+  "watchLoginRequired": {
+    "message": "login required"
+  },
+  "watchFailing": {
+    "message": "error"
+  },
+  "watchWaiting": {
+    "message": "waiting for the first check"
+  },
+  "watchPaused": {
+    "message": "paused"
+  },
+  "watchLastFound": {
+    "message": "Last found"
+  },
+  "watchNever": {
+    "message": "not yet"
+  },
+  "watchMinutes": {
+    "message": "min ago"
+  },
+  "watchHours": {
+    "message": "h ago"
+  },
+  "watchDays": {
+    "message": "d ago"
   }
 }

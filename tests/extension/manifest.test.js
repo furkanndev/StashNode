@@ -12,9 +12,11 @@ test("every file the manifest and pages name exists", () => {
   const named = [
     manifest.background.service_worker,
     manifest.options_ui.page,
+    manifest.action.default_popup,
     ...Object.values(manifest.icons),
     ...manifest.content_scripts.flatMap((s) => [...s.js, ...(s.css || [])]),
     ...[...read("options.html").matchAll(/src="([^"]+)"/g)].map((m) => m[1]),
+    ...[...read("popup.html").matchAll(/src="([^"]+)"/g)].map((m) => m[1]),
     ...[...read("background.js").matchAll(/"(lib\/[^"]+\.js)"/g)].map((m) => m[1]),
   ];
   for (const file of named) assert.ok(fs.existsSync(path.join(root, file)), file);
@@ -24,7 +26,7 @@ test("both languages define every message the code asks for", () => {
   const tr = Object.keys(json("_locales/tr/messages.json")).sort();
   assert.deepEqual(Object.keys(json("_locales/en/messages.json")).sort(), tr);
 
-  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js"]
+  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js", "popup.js", "popup.html"]
     .map(read)
     .join("\n");
   const used = [

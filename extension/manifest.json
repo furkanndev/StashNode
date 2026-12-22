@@ -5,7 +5,7 @@
   "description": "__MSG_description__",
   "default_locale": "tr",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
-  "action": { "default_title": "__MSG_actionTitle__" },
+  "action": { "default_title": "__MSG_actionTitle__", "default_popup": "popup.html" },
   "permissions": ["storage", "downloads", "notifications", "contextMenus", "alarms", "activeTab"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {

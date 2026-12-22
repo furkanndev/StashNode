@@ -49,8 +49,10 @@
   }
 
   async function refresh() {
+    // A new address forgets the old answer; the same one keeps it until the new one comes,
+    // so a redraw after a change elsewhere does not blink.
+    if (location.href !== shownUrl) status = null;
     shownUrl = location.href;
-    status = null;
     draw();
     if (!enabled || !StashProfileLink.profileFromUrl(shownUrl)) return;
     const mine = ++ticket;
@@ -64,7 +66,8 @@
     busy = true;
     draw();
     const url = location.href;
-    const answer = await chrome.runtime.sendMessage({ type: "watch-toggle", url }).catch(() => null);
+    const message = { type: "watch-toggle", url, watched: Boolean(status?.watched) };
+    const answer = await chrome.runtime.sendMessage(message).catch(() => null);
     busy = false;
     if (!answer || answer.error) {
       draw();
@@ -80,7 +83,13 @@
   };
   chrome.storage.local.get("sites").then(({ sites }) => apply(sites));
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.sites) apply(changes.sites.newValue);
+    if (area !== "local") return;
+    if (changes.sites) apply(changes.sites.newValue);
+    // Changed in the popup or another tab, or the server was just set up.
+    else if (changes.watchChanged || changes.settings) refresh();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refresh();
   });
 
   // These sites change the address without loading a page.

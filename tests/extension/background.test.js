@@ -23,9 +23,11 @@ function load({ storage = {}, fetch = async () => { throw new Error("offline"); 
     action: { onClicked: event("icon") },
     alarms: { onAlarm: event("alarm"), create: (name, info) => calls.alarms.push([name, info]), clear() {}, get: async () => undefined },
     storage: {
+      onChanged: event("storage"),
       local: {
         get: async (keys) => Object.fromEntries([keys].flat().filter((k) => k in storage).map((k) => [k, structuredClone(storage[k])])),
         set: async (values) => Object.assign(storage, structuredClone(values)),
+        remove: async (key) => delete storage[key],
       },
     },
     notifications: {
@@ -234,4 +236,46 @@ test("files a page found are saved here, not sent to the server", async () => {
   await listeners.message({ type: "save", url: "https://www.instagram.com/stories/ana/1/", want: null, files }, { tab: { id: 4 } });
   assert.deepEqual(calls.saved, [["https://www.instagram.com/stories/ana/1/", 4, null, files, undefined]]);
   assert.deepEqual(calls.submitted, []);
+});
+
+test("a startup poll and an alarm poll at the same moment show each notification once", async () => {
+  const notifications = [1, 2].map((n) => ({ title: `t${n}`, body: `b${n}`, click_url: `https://e/${n}`, image_url: null, first_seen_at: nowIso() }));
+  const slow = () => new Promise((resolve) => setTimeout(() => resolve(json({ last_id: 43, notifications })), 30));
+  const { listeners, calls } = load({ storage: { ...SETTINGS, watchCursor: { server: "https://srv", id: 41 } }, fetch: slow });
+  await Promise.all([listeners.startup(), listeners.alarm({ name: "stashnode-watch" })]);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(calls.fetched.filter(([, url]) => url.includes("notifications")).length, 1);
+  assert.deepEqual(calls.shown.map((n) => n.title), ["t1", "t2"]);
+});
+
+test("a toggle from a stale label changes nothing and answers the real state", async () => {
+  const fetch = async (url, init = {}) => {
+    assert.ok(!init.method || init.method === "GET", `no ${init.method}`);
+    return json(watchBody([]));
+  };
+  const { listeners, calls, storage } = load({ storage: { ...SETTINGS }, fetch });
+  const answer = await ask(listeners, { type: "watch-toggle", url: "https://x.com/m", watched: true });
+  assert.deepEqual(answer, { visible: true, watched: false, note: null });
+  assert.ok(calls.fetched.every(([method]) => method === "GET"));
+  assert.equal(storage.watchChanged, undefined);
+});
+
+test("a real toggle tells other tabs, and a change from the popup drops the cache", async () => {
+  let profiles = [];
+  const fetch = async (url, init = {}) => {
+    if (init.method === "POST") {
+      profiles = [{ id: 5, platform: "x", username: "m" }];
+      return json(profiles[0], 201);
+    }
+    return json(watchBody(profiles));
+  };
+  const { listeners, calls, storage } = load({ storage: { ...SETTINGS }, fetch });
+  await ask(listeners, { type: "watch-toggle", url: "https://x.com/m", watched: false });
+  assert.equal(typeof storage.watchChanged, "number");
+  // The popup removed it behind the cache's back.
+  profiles = [];
+  const before = calls.fetched.length;
+  listeners.storage({ watchChanged: { newValue: Date.now() } }, "local");
+  assert.equal((await ask(listeners, { type: "watch-status", url: "https://x.com/m" })).watched, false);
+  assert.equal(calls.fetched.length, before + 1);
 });

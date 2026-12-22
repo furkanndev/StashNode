@@ -202,3 +202,11 @@ def test_notifications_limit_50(tmp_path: Path) -> None:
 def test_notifications_requires_api_key(tmp_path: Path) -> None:
     with _client(tmp_path, api_key="secret") as client:
         assert client.get("/watch/notifications").status_code == 401
+
+
+def test_notifications_cursor_ahead_of_server_starts_again(tmp_path: Path) -> None:
+    # e.g. the server's database was reset: a cursor past the last item must not stick.
+    with _client(tmp_path) as client:
+        _add_items(client, "https://www.tiktok.com/@zeynep", "posts", 2)
+        top = client.app.state.watch.store.max_item_id()
+        assert client.get("/watch/notifications?after=999").json() == {"last_id": top, "notifications": []}

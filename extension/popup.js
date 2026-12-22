@@ -67,13 +67,37 @@
     b.textContent = label;
     b.addEventListener("click", async () => {
       b.disabled = true;
+      $("message").textContent = "";
       try {
-        await onClick();
+        if ((await onClick()) === false) {
+          b.disabled = false;
+          return; // only asked to confirm
+        }
+        await chrome.storage.local.set({ watchChanged: Date.now() });
       } catch (error) {
         $("message").textContent = error.message;
       }
       b.disabled = false;
       load();
+    });
+    return b;
+  }
+
+  // Asks on the button itself: confirm() is unreliable inside a toolbar popup (Firefox).
+  function removeButton(remove) {
+    let armed = null;
+    const b = button(t("watchRemove"), async () => {
+      if (!armed) {
+        b.textContent = t("watchRemoveAsk");
+        armed = setTimeout(() => {
+          armed = null;
+          b.textContent = t("watchRemove");
+        }, 4000);
+        return false;
+      }
+      clearTimeout(armed);
+      armed = null;
+      await remove();
     });
     return b;
   }
@@ -104,9 +128,7 @@
       button(profile.paused ? t("watchResume") : t("watchPause"), () =>
         call(`${base}/${profile.paused ? "resume" : "pause"}`, { method: "POST" }),
       ),
-      button(t("watchRemove"), async () => {
-        if (confirm(t("watchRemoveAsk"))) await call(base, { method: "DELETE" });
-      }),
+      removeButton(() => call(base, { method: "DELETE" })),
     );
     item.append(actions);
     return item;

@@ -77,8 +77,10 @@ def build_router(require_api_key: Callable[..., None]) -> APIRouter:
     async def notifications(request: Request, after: int | None = Query(None, ge=0)) -> dict[str, Any]:
         """New items as ready notifications, for the browser extension. Without `after`, only the cursor."""
         store = _service(request).store
-        if after is None:
-            return {"last_id": store.max_item_id(), "notifications": []}
+        top = store.max_item_id()
+        # No cursor yet, or one past the last item (the database was reset): start from now.
+        if after is None or after > top:
+            return {"last_id": top, "notifications": []}
         items = store.items_after(after, FEED_LIMIT)
         groups: dict[tuple[int, str], list] = {}
         for item in items:

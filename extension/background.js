@@ -142,11 +142,14 @@ async function watchStatus(url, fresh = false) {
   }
 }
 
-async function watchToggle(url) {
+// `expected` is what the button showed. When the server already says otherwise (changed in the
+// popup or another tab), nothing is changed: the click meant the opposite of what it would do.
+async function watchToggle(url, expected) {
   const context = await watchContext(url);
   if (!context) return HIDDEN;
   try {
-    const { id } = watchMatch(await watchList(context.settings, true), context.profile);
+    const { status, id } = watchMatch(await watchList(context.settings, true), context.profile);
+    if (typeof expected === "boolean" && status.watched !== expected) return status;
     if (id != null) {
       await watchFetch(context.settings, `/watch/profiles/${id}`, { method: "DELETE" });
     } else {
@@ -157,6 +160,7 @@ async function watchToggle(url) {
       });
     }
     watchCache = null;
+    await chrome.storage.local.set({ watchChanged: Date.now() }); // other tabs redraw
     return await watchStatus(url, true);
   } catch (error) {
     notify(`${t("errWatch")}\n${error.message}`);
@@ -192,6 +196,15 @@ async function pollWatch() {
   await chrome.storage.local.set({ watchCursor: { server: settings.serverUrl, id: picked.cursor }, watchLinks: kept });
 }
 
+// The startup poll and an overdue alarm can fire together: one poll at a time, or both would
+// read the same cursor and show everything twice.
+let watchPolling = null;
+const pollWatchOnce = () => (watchPolling ??= pollWatch().finally(() => (watchPolling = null)));
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && (changes.watchChanged || changes.settings)) watchCache = null;
+});
+
 // Creating an alarm again restarts its period: only make it when it is missing.
 async function ensureWatchAlarm() {
   if (!(await chrome.alarms.get(WATCH_ALARM))) {
@@ -212,7 +225,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === "watch-toggle") {
-    watchToggle(message.url).then(sendResponse);
+    watchToggle(message.url, message.watched).then(sendResponse);
     return true;
   }
   if (message?.type === "download") submit(message.url, sender.tab?.id, message.want);
@@ -228,7 +241,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 chrome.runtime.onInstalled.addListener(async () => {
   chrome.contextMenus.create({ id: "stashnode", title: t("menuDownload"), contexts: ["link", "page"] });
   await ensureWatchAlarm();
-  await pollWatch();
+  await pollWatchOnce();
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => submit(info.linkUrl || info.pageUrl, tab?.id));
@@ -236,13 +249,13 @@ chrome.contextMenus.onClicked.addListener((info, tab) => submit(info.linkUrl || 
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) return poll();
-  if (alarm.name === WATCH_ALARM) return pollWatch();
+  if (alarm.name === WATCH_ALARM) return pollWatchOnce();
 });
 
 chrome.runtime.onStartup.addListener(async () => {
   poll();
   await ensureWatchAlarm();
-  await pollWatch();
+  await pollWatchOnce();
 });
 
 poll();

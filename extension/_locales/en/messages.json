@@ -88,5 +88,22 @@
   },
   "errStory": {
     "message": "This story could not be found on the page. Reload the page and open the story again."
+  },
+  "watchMore": {
+    "message": "and $COUNT$ more notifications",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "noteStories": {
+    "message": "Stories need a login on the server"
+  },
+  "noteLogin": {
+    "message": "This account needs a login on the server"
+  },
+  "errWatch": {
+    "message": "Could not change watching."
   }
 }

@@ -88,5 +88,22 @@
   },
   "errStory": {
     "message": "Bu hikaye sayfada bulunamadı. Sayfayı yenileyip hikayeyi yeniden açın."
+  },
+  "watchMore": {
+    "message": "ve $COUNT$ bildirim daha",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "noteStories": {
+    "message": "Story'ler için sunucuda giriş gerekiyor"
+  },
+  "noteLogin": {
+    "message": "Bu hesap için sunucuda giriş gerekiyor"
+  },
+  "errWatch": {
+    "message": "Takip değiştirilemedi."
   }
 }

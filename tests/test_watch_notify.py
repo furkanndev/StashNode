@@ -161,3 +161,47 @@ def test_summary_and_error_texts() -> None:
     assert auth_recovered_notification("x").body == "X cookie'si yeniden çalışıyor"
     t = make_test_notification()
     assert (t.title, t.body) == ("StashNode", "StashNode test bildirimi")
+
+
+BOT = "123456:" + "A" * 30
+
+
+def test_find_telegram_chats() -> None:
+    from app.watch.notify import find_telegram_chats
+
+    ayse = {"id": 42, "type": "private", "first_name": "Ayşe", "last_name": "K"}
+    updates = [
+        {"update_id": 1, "message": {"chat": ayse}},
+        {"update_id": 2, "message": {"chat": {"id": -100, "type": "group", "title": "Ev"}}},
+        {"update_id": 3, "edited_message": {"chat": ayse}},
+        {"update_id": 4, "poll": {}},
+    ]
+    seen = []
+
+    def opener(request, timeout):
+        seen.append((request.get_method(), request.full_url))
+        return json.dumps({"ok": True, "result": updates}).encode()
+
+    assert find_telegram_chats(BOT, opener) == [{"id": "42", "name": "Ayşe K"}, {"id": "-100", "name": "Ev"}]
+    assert seen == [("GET", f"https://api.telegram.org/bot{BOT}/getUpdates")]
+    assert find_telegram_chats(BOT, lambda r, t: b'{"ok": true, "result": []}') == []
+
+
+@pytest.mark.parametrize("code,word", [(401, "anahtarı"), (404, "anahtarı"), (409, "webhook"), (500, "ulaşılamadı")])
+def test_find_telegram_chats_errors_hide_the_token(code: int, word: str) -> None:
+    from app.watch.notify import find_telegram_chats
+
+    def opener(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, code, f"bad {request.full_url}", {}, None)
+
+    with pytest.raises(NotifyError) as caught:
+        find_telegram_chats(BOT, opener)
+    assert word in str(caught.value) and BOT not in str(caught.value)
+
+
+def test_telegram_send_error_hides_the_token() -> None:
+    def opener(request, timeout):
+        raise ValueError(f"bad url {request.full_url}")
+
+    results = deliver([TelegramChannel(BOT, "42", opener=opener)], N)
+    assert results["telegram"] and BOT not in results["telegram"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import urllib.error
 import urllib.request
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Protocol
@@ -101,6 +102,13 @@ class TelegramChannel(_ImageFallback):
         self._opener = opener or _urlopen
 
     def _send(self, notification: Notification) -> None:
+        try:
+            self._send_to_bot(notification)
+        except NotifyError as exc:
+            # The token is part of the address, which some errors quote.
+            raise NotifyError(str(exc).replace(self.bot_token, "***")) from None
+
+    def _send_to_bot(self, notification: Notification) -> None:
         text = "\n".join(part for part in (notification.title, notification.body, notification.click_url) if part)
         base = f"https://api.telegram.org/bot{self.bot_token}"
         if notification.image_url:
@@ -110,6 +118,31 @@ class TelegramChannel(_ImageFallback):
             _post_json(self._opener, f"{base}/sendPhoto", payload)
         else:
             _post_json(self._opener, f"{base}/sendMessage", {"chat_id": self.chat_id, "text": text})
+
+
+def find_telegram_chats(bot_token: str, opener: Opener | None = None) -> list[dict[str, str]]:
+    """Chats that wrote to the bot lately, newest first, to pick the chat id from."""
+    request = urllib.request.Request(f"https://api.telegram.org/bot{bot_token}/getUpdates")
+    try:
+        updates = json.loads((opener or _urlopen)(request, TIMEOUT_SECONDS))["result"]
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 404):
+            raise NotifyError("Bot anahtarı geçersiz.") from None
+        if exc.code == 409:
+            raise NotifyError("Bu bot başka bir programa bağlı (webhook). Yeni bir bot oluşturun.") from None
+        raise NotifyError(f"Telegram'a ulaşılamadı (HTTP {exc.code}).") from None
+    except Exception:  # never quoted: the address carries the token
+        raise NotifyError("Telegram'a ulaşılamadı.") from None
+
+    chats: dict[str, str] = {}
+    for update in reversed(updates):
+        for event in update.values():
+            chat = event.get("chat") if isinstance(event, dict) else None
+            if not isinstance(chat, dict) or "id" not in chat:
+                continue
+            person = " ".join(part for part in (chat.get("first_name"), chat.get("last_name")) if part)
+            chats.setdefault(str(chat["id"]), chat.get("title") or person or chat.get("username") or str(chat["id"]))
+    return [{"id": chat_id, "name": name} for chat_id, name in chats.items()]
 
 
 def build_channels(settings: Settings) -> list[Channel]:

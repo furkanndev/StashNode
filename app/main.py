@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field
 from app.config import Settings, load_settings
 from app.db import JobRecord, JobRepository, JobStatus
 from app.downloader import VideoDownloader, get_cookie_status
+from app.settings_api import build_settings_router
+from app.settings_store import SettingsAuth, SettingsStore, effective_settings
 from app.url_utils import (
     UnsupportedURLError,
     normalize_target_folder,
@@ -201,12 +203,18 @@ def create_app(
         application.state.worker = worker
         application.state.downloader = active_downloader
 
+        # What was entered on the settings page wins over the environment.
+        settings_store = SettingsStore(active_settings.db_path)
+        application.state.settings_store = settings_store
+        application.state.settings_auth = SettingsAuth(settings_store)
+        watch_settings = effective_settings(active_settings, settings_store)
+
         watch_store = WatchStore(active_settings.db_path)
         watch = WatchService(
-            active_settings,
+            watch_settings,
             watch_store,
             watch_fetcher or make_fetcher(active_settings.gallery_dl_cache_path),
-            build_channels(active_settings) if watch_channels is None else watch_channels,
+            build_channels(watch_settings) if watch_channels is None else watch_channels,
         )
         application.state.watch = watch
 
@@ -218,6 +226,7 @@ def create_app(
             await watch.stop()
             await worker.stop()
             watch_store.close()
+            settings_store.close()
             repo.close()
 
     application = FastAPI(
@@ -503,6 +512,7 @@ def create_app(
         return JobResponse.from_record(job)
 
     application.include_router(build_watch_router(_require_api_key))
+    application.include_router(build_settings_router(_require_api_key))
 
     return application
 

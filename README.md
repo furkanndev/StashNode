@@ -322,6 +322,7 @@ If `API_KEY` is set in `.env`, all endpoints except `/health` require an `X-API-
 | `POST /watch/profiles/{id}/pause` · `resume` · `check` | Pauses, resumes or checks a profile now (`check` at most every 2 minutes) |
 | `GET /watch/profiles/{id}/items?limit=20` | Items recently found on a profile |
 | `POST /watch/test-notification` | Sends a test notification to every configured channel |
+| `GET /watch/notifications?after=<id>` | New items as ready notifications, for the browser extension (without `after`: only the current `last_id`) |
 
 ## Version and Build Number
 

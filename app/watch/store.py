@@ -342,6 +342,21 @@ class WatchStore:
                 self._conn.execute(f"UPDATE watch_items SET state = ? WHERE id IN ({marks})", (state, *item_ids))
             self._conn.commit()
 
+    def max_item_id(self) -> int:
+        with self._lock:
+            row = self._conn.execute("SELECT MAX(id) FROM watch_items").fetchone()
+            return int(row[0] or 0)
+
+    def items_after(self, after_id: int, limit: int) -> list[Item]:
+        """Found items (not the silent baseline, not dropped) after an id, oldest first."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM watch_items WHERE id > ? AND state IN ('pending', 'notified', 'logged') "
+                "ORDER BY id LIMIT ?",
+                (after_id, limit),
+            ).fetchall()
+            return [_item(row) for row in rows]
+
     def recent_items(self, profile_id: int, limit: int) -> list[Item]:
         with self._lock:
             rows = self._conn.execute(

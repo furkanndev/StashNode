@@ -168,3 +168,24 @@ def test_prune_stories_after_7_days_and_posts_keep_200(store: WatchStore) -> Non
     assert store.known_keys(p.id, "stories") == {"stories:new"}
     posts = store.known_keys(p.id, "posts")
     assert len(posts) == 200 and "posts:4" not in posts and "posts:5" in posts and "posts:204" in posts
+
+
+def test_items_after_skips_silent_and_dropped(store: WatchStore) -> None:
+    p = store.add_profile(ProfileRef("tiktok", "z"), NOW)
+    store.add_items(p.id, [_item("posts:1")], "silent", NOW)
+    [a] = store.add_items(p.id, [_item("posts:2")], "pending", NOW)
+    [b] = store.add_items(p.id, [_item("posts:3")], "notified", NOW)
+    [c] = store.add_items(p.id, [_item("posts:4")], "logged", NOW)
+    [d] = store.add_items(p.id, [_item("posts:5")], "pending", NOW)
+    store.set_state([d.id], "dropped", None)
+    assert [i.key for i in store.items_after(0, 50)] == ["posts:2", "posts:3", "posts:4"]
+    assert [i.key for i in store.items_after(a.id, 50)] == ["posts:3", "posts:4"]
+    assert [i.key for i in store.items_after(0, 2)] == ["posts:2", "posts:3"]
+    assert c.id > b.id > a.id
+
+
+def test_max_item_id(store: WatchStore) -> None:
+    assert store.max_item_id() == 0
+    p = store.add_profile(ProfileRef("tiktok", "z"), NOW)
+    [item] = store.add_items(p.id, [_item("posts:1")], "silent", NOW)
+    assert store.max_item_id() == item.id

@@ -8,9 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
+from app.watch.detect import SUMMARY_THRESHOLD
+from app.watch.notify import item_notification, summary_notification
 from app.watch.profiles import ProfileURLError, profile_url
 from app.watch.service import WatchService
 from app.watch.store import DuplicateProfileError, Profile
+
+
+FEED_LIMIT = 50
 
 
 class AddProfileRequest(BaseModel):
@@ -67,6 +72,35 @@ def build_router(require_api_key: Callable[..., None]) -> APIRouter:
             "cookies": watch.cookie_status(),
             "profiles": [profile_out(watch, p) for p in watch.store.list_profiles()],
         }
+
+    @router.get("/notifications")
+    async def notifications(request: Request, after: int | None = Query(None, ge=0)) -> dict[str, Any]:
+        """New items as ready notifications, for the browser extension. Without `after`, only the cursor."""
+        store = _service(request).store
+        if after is None:
+            return {"last_id": store.max_item_id(), "notifications": []}
+        items = store.items_after(after, FEED_LIMIT)
+        groups: dict[tuple[int, str], list] = {}
+        for item in items:
+            groups.setdefault((item.profile_id, item.kind), []).append(item)
+        out: list[dict[str, Any]] = []
+        for (profile_id, kind), group in groups.items():
+            profile = store.get_profile(profile_id)
+            if profile is None:
+                continue
+            if len(group) > SUMMARY_THRESHOLD:
+                pairs = [(summary_notification(profile, kind, len(group)), group[-1])]
+            else:
+                pairs = [(item_notification(profile, item), item) for item in group]
+            for note, item in pairs:
+                out.append({
+                    "title": note.title,
+                    "body": note.body,
+                    "click_url": note.click_url,
+                    "image_url": note.image_url,
+                    "first_seen_at": item.first_seen_at,
+                })
+        return {"last_id": items[-1].id if items else after, "notifications": out}
 
     @router.post("/profiles", status_code=status.HTTP_201_CREATED)
     async def add_profile(request: Request, body: AddProfileRequest) -> dict[str, Any]:

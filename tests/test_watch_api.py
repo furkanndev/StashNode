@@ -141,3 +141,64 @@ def test_home_page_has_watch_section(tmp_path: Path) -> None:
         html = client.get("/").text
         assert 'id="watch"' in html and 'id="watchform"' in html and 'api("/watch")' in html
         assert '<h2 lang="tr">Profil takibi</h2>' in html and '<h2 lang="en">Profile watch</h2>' in html
+
+
+def _add_items(client, url: str, kind: str, count: int, state: str = "logged", start: int = 0) -> int:
+    pid = client.post("/watch/profiles", json={"url": url}).json()["id"] if start == 0 else start
+    store = client.app.state.watch.store
+    store.add_items(pid, [NewItem(f"{kind}:{n}", kind, f"https://e/{kind}/{n}", f"cap {n}", None, None)
+                          for n in range(count)], state, "2026-12-22T10:00:00+00:00")
+    return pid
+
+
+def test_notifications_without_after_only_cursor(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        assert client.get("/watch/notifications").json() == {"last_id": 0, "notifications": []}
+        _add_items(client, "https://www.tiktok.com/@zeynep", "posts", 2)
+        body = client.get("/watch/notifications").json()
+        assert body["notifications"] == [] and body["last_id"] == client.app.state.watch.store.max_item_id()
+
+
+def test_notifications_after_cursor(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        _add_items(client, "https://www.instagram.com/ayse/", "posts", 2)
+        body = client.get("/watch/notifications?after=0").json()
+        assert [(n["title"], n["body"], n["click_url"]) for n in body["notifications"]] == [
+            ("@ayse · Instagram post", "cap 0", "https://e/posts/0"),
+            ("@ayse · Instagram post", "cap 1", "https://e/posts/1"),
+        ]
+        assert body["notifications"][0]["first_seen_at"] == "2026-12-22T10:00:00+00:00"
+        assert set(body["notifications"][0]) == {"title", "body", "click_url", "image_url", "first_seen_at"}
+        again = client.get(f"/watch/notifications?after={body['last_id']}").json()
+        assert again == {"last_id": body["last_id"], "notifications": []}
+
+
+def test_notifications_skip_silent(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        _add_items(client, "https://www.tiktok.com/@zeynep", "posts", 2, state="silent")
+        assert client.get("/watch/notifications?after=0").json()["notifications"] == []
+
+
+def test_notifications_summary_over_three(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        _add_items(client, "https://www.instagram.com/ayse/", "stories", 5)
+        [n] = client.get("/watch/notifications?after=0").json()["notifications"]
+        assert (n["title"], n["body"], n["click_url"]) == ("@ayse · Instagram", "5 yeni story", "https://www.instagram.com/ayse/")
+
+
+def test_notifications_limit_50(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        pid = _add_items(client, "https://www.tiktok.com/@zeynep", "posts", 3)
+        _add_items(client, "", "stories", 57, start=pid)
+        store = client.app.state.watch.store
+        first = client.get("/watch/notifications?after=0").json()
+        ids = [i.id for i in store.items_after(0, 100)]
+        assert first["last_id"] == ids[49]
+        assert len(first["notifications"]) == 4  # 3 posts one by one, 47 stories as one summary
+        second = client.get(f"/watch/notifications?after={first['last_id']}").json()
+        assert second["last_id"] == ids[-1] and [n["body"] for n in second["notifications"]] == ["10 yeni story"]
+
+
+def test_notifications_requires_api_key(tmp_path: Path) -> None:
+    with _client(tmp_path, api_key="secret") as client:
+        assert client.get("/watch/notifications").status_code == 401

@@ -1,0 +1,34 @@
+{
+  "valid": [
+    ["https://www.instagram.com/Ayse.K_1/", "instagram", "ayse.k_1"],
+    ["instagram.com/ayse/reels/", "instagram", "ayse"],
+    ["https://www.instagram.com/ayse/tagged/", "instagram", "ayse"],
+    ["https://x.com/Mehmet/media", "x", "mehmet"],
+    ["https://twitter.com/mehmet?s=20", "x", "mehmet"],
+    ["https://x.com/mehmet/with_replies", "x", "mehmet"],
+    ["https://m.tiktok.com/@zeynep", "tiktok", "zeynep"],
+    ["  https://www.tiktok.com/@zeynep?lang=tr ", "tiktok", "zeynep"],
+    ["https://www.tiktok.com/@zeynep/", "tiktok", "zeynep"]
+  ],
+  "invalid": [
+    "https://www.instagram.com/p/C8abc/",
+    "https://www.instagram.com/reel/C8abc/",
+    "https://www.instagram.com/stories/ayse/123/",
+    "https://www.instagram.com/ayse/p/C8abc/",
+    "https://www.instagram.com/ayse/reel/C8abc/",
+    "https://www.instagram.com/direct/inbox/",
+    "https://www.instagram.com/explore/",
+    "https://x.com/mehmet/status/1",
+    "https://x.com/home",
+    "https://x.com/compose/post",
+    "https://x.com/bookmarks",
+    "https://x.com/hashtag/foo",
+    "https://x.com/jobs",
+    "https://x.com/i/lists/1",
+    "https://x.com/search?q=a",
+    "https://www.tiktok.com/@zeynep/video/1",
+    "https://youtube.com/@a",
+    "merhaba",
+    ""
+  ]
+}

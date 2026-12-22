@@ -22,8 +22,16 @@ _HOSTS: dict[str, Platform] = {
     "twitter.com": "x",
     "tiktok.com": "tiktok",
 }
-_INSTAGRAM_RESERVED = {"p", "reel", "reels", "tv", "stories", "explore", "accounts"}
-_X_RESERVED = {"home", "i", "search", "explore", "settings", "messages", "notifications"}
+_INSTAGRAM_RESERVED = {
+    "p", "reel", "reels", "tv", "stories", "explore", "accounts",
+    "direct", "about", "developer", "legal", "web", "your_activity", "emails",
+}
+_INSTAGRAM_POST_TABS = {"p", "reel", "tv"}  # instagram.com/<user>/p/<code>/ is a post
+_X_RESERVED = {
+    "home", "i", "search", "explore", "settings", "messages", "notifications",
+    "compose", "bookmarks", "hashtag", "jobs", "intent", "share", "login", "signup", "tos", "privacy",
+    "lists", "communities", "premium",
+}
 _USERNAME_RE = re.compile(r"^[a-z0-9._]{1,30}$")
 _X_USERNAME_RE = re.compile(r"^[a-z0-9_]{1,15}$")
 
@@ -55,7 +63,8 @@ def parse_profile_url(raw: str) -> ProfileRef:
 
     first = parts[0].lower()
     if platform == "instagram":
-        username = first if first not in _INSTAGRAM_RESERVED else ""
+        is_post = len(parts) > 1 and parts[1].lower() in _INSTAGRAM_POST_TABS
+        username = first if first not in _INSTAGRAM_RESERVED and not is_post else ""
         valid = _USERNAME_RE
     elif platform == "x":
         if first in _X_RESERVED or (len(parts) > 1 and parts[1].lower() == "status"):

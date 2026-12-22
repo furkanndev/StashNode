@@ -249,6 +249,22 @@ def auth_recovered_notification(platform: Platform) -> Notification:
     return Notification(title=ALERT_TITLE, body=f"{PLATFORM_LABEL[platform]} cookie'si yeniden çalışıyor", click_url=None)
 
 
+def refused_notification(profile: Profile) -> Notification:
+    """For platforms read without a login: they usually refuse every account at once."""
+    label = PLATFORM_LABEL[profile.platform]
+    return Notification(
+        title=ALERT_TITLE,
+        body=f"{label} hesapları girişsiz kontrol edilemiyor (ör. {_name(profile)})",
+        click_url=profile_url(profile.platform, profile.username),
+    )
+
+
+def readable_notification(platform: Platform) -> Notification:
+    return Notification(
+        title=ALERT_TITLE, body=f"{PLATFORM_LABEL[platform]} hesapları yeniden kontrol edilebiliyor", click_url=None
+    )
+
+
 def test_notification() -> Notification:
     return Notification(title="StashNode", body="StashNode test bildirimi", click_url=None)
 

@@ -22,7 +22,9 @@ from app.watch.notify import (
     deliver,
     failing_notification,
     item_notification,
+    readable_notification,
     recovered_notification,
+    refused_notification,
     summary_notification,
     test_notification,
 )
@@ -133,7 +135,7 @@ class WatchService:
         # Older versions wanted a cookie here; what they left waiting for one is checked again.
         for platform in WATCHED_PLATFORMS:
             if platform not in COOKIE_PLATFORMS:
-                self.store.recheck_login(platform, _iso(self._clock()))
+                self.store.recheck_login(platform, _iso(self._clock()), refused=False)
         # A restart should not fire every check at once.
         self.store.delay_feeds_until(_iso(self._clock() + STARTUP_DELAY))
         self._task = asyncio.create_task(self._loop(), name="stashnode-watch")
@@ -252,7 +254,8 @@ class WatchService:
             try:
                 entries = await self._fetch(feed, None)
             except FeedFetchError as exc:
-                await self._failed(feed, profile, FeedFetchError(str(exc), auth=False), now)
+                refused = exc.auth or is_rate_limit(str(exc))
+                await self._failed(feed, profile, FeedFetchError(str(exc), auth=refused), now)
                 return
             await self._succeeded(feed, profile, entries, now)
             return
@@ -271,6 +274,8 @@ class WatchService:
             try:
                 entries = await self._fetch(feed, None)
             except FeedFetchError as exc:
+                if not self.platform_on(feed.platform):
+                    return  # switched off while this check ran
                 if not exc.auth:
                     await self._failed(feed, profile, exc, now)
                     return
@@ -338,12 +343,18 @@ class WatchService:
             for other in self.store.feeds_of(feed.profile_id)
         )
 
-    def _other_auth_alerts(self, platform: Platform, exclude_feed_id: int) -> bool:
+    def _other_auth_alerts(self, feed: Feed) -> bool:
+        """Another feed of the platform already sent its login (or refusal) alert."""
         for profile in self.store.list_profiles():
-            if profile.platform != platform:
+            if profile.platform != feed.platform:
                 continue
             for other in self.store.feeds_of(profile.id):
-                if other.id != exclude_feed_id and other.error_notified and other.last_error_auth:
+                if other.id == feed.id or not other.error_notified or not other.last_error_auth:
+                    continue
+                # Without a login, an account that never worked is probably private: it says
+                # nothing about the ones that did, and must not hide their alert.
+                same_cause = (other.last_success_at is None) == (feed.last_success_at is None)
+                if feed.platform in COOKIE_PLATFORMS or same_cause:
                     return True
         return False
 
@@ -359,8 +370,9 @@ class WatchService:
             if not exc.auth:
                 if not self._sibling_alerted(feed):
                     alert = failing_notification(profile, reason.split(" (Detay:", 1)[0])
-            elif not self._other_auth_alerts(feed.platform, feed.id):
-                alert = auth_notification(feed.platform)
+            elif not self._other_auth_alerts(feed):
+                takes_cookie = feed.platform in COOKIE_PLATFORMS
+                alert = auth_notification(feed.platform) if takes_cookie else refused_notification(profile)
         saved = self.store.save_check(
             feed.id,
             now=_iso(now),
@@ -406,11 +418,12 @@ class WatchService:
         )
         if saved is None or not feed.error_notified:
             return
-        if not feed.last_error_auth or feed.platform not in COOKIE_PLATFORMS:
+        if not feed.last_error_auth:
             if not self._sibling_alerted(feed):
                 await self._send(recovered_notification(profile))
-        elif not self._other_auth_alerts(feed.platform, feed.id):
-            await self._send(auth_recovered_notification(feed.platform))
+        elif not self._other_auth_alerts(feed):
+            takes_cookie = feed.platform in COOKIE_PLATFORMS
+            await self._send((auth_recovered_notification if takes_cookie else readable_notification)(feed.platform))
 
     async def _send(self, notification: Notification) -> bool:
         if not self.channels:
@@ -437,12 +450,14 @@ class WatchService:
             groups.setdefault((item.profile_id, item.kind), []).append(item)
         for (profile_id, kind), items in groups.items():
             profile = self.store.get_profile(profile_id)
-            if profile is None:
+            if profile is None or not self.platform_on(profile.platform):
                 continue
             if len(items) > SUMMARY_THRESHOLD:
                 if await self._send(summary_notification(profile, kind, len(items))):
                     self.store.set_state([i.id for i in items], "notified", _iso(self._clock()))
                 continue
             for item in items:
+                if not self.platform_on(profile.platform):
+                    break  # switched off meanwhile; the rest was dropped
                 if await self._send(item_notification(profile, item)):
                     self.store.set_state([item.id], "notified", _iso(self._clock()))

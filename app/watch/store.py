@@ -272,11 +272,12 @@ class WatchStore:
             )
             self._conn.commit()
 
-    def recheck_login(self, platform: Platform, at: str) -> None:
-        """Check the platform's feeds that stopped for want of a (working) login."""
+    def recheck_login(self, platform: Platform, at: str, *, refused: bool = True) -> None:
+        """Check the platform's feeds that stopped for want of a login and, with `refused`, of a working one."""
+        stopped = "(needs_login = 1 OR last_error_auth = 1)" if refused else "needs_login = 1"
         with self._lock:
             self._conn.execute(
-                "UPDATE watch_feeds SET next_check_at = ? WHERE (needs_login = 1 OR last_error_auth = 1) "
+                f"UPDATE watch_feeds SET next_check_at = ? WHERE {stopped} "
                 "AND profile_id IN (SELECT id FROM watched_profiles WHERE platform = ?)",
                 (at, platform),
             )

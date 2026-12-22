@@ -95,7 +95,8 @@ def build_router(require_api_key: Callable[..., None]) -> APIRouter:
     @router.get("/notifications")
     async def notifications(request: Request, after: int | None = Query(None, ge=0)) -> dict[str, Any]:
         """New items as ready notifications, for the browser extension. Without `after`, only the cursor."""
-        store = _service(request).store
+        watch = _service(request)
+        store = watch.store
         top = store.max_item_id()
         # No cursor yet, or one past the last item (the database was reset): start from now.
         if after is None or after > top:
@@ -107,7 +108,7 @@ def build_router(require_api_key: Callable[..., None]) -> APIRouter:
         out: list[dict[str, Any]] = []
         for (profile_id, kind), group in groups.items():
             profile = store.get_profile(profile_id)
-            if profile is None:
+            if profile is None or not watch.platform_on(profile.platform):
                 continue
             if len(group) > SUMMARY_THRESHOLD:
                 pairs = [(summary_notification(profile, kind, len(group)), group[-1])]

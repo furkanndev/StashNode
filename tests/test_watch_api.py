@@ -245,3 +245,13 @@ def test_youtube_channel_is_named_without_its_link_form(tmp_path: Path) -> None:
         )
         [note] = client.get("/watch/notifications?after=0").json()["notifications"]
         assert (note["title"], note["body"]) == ("nasa · YouTube", "Video")
+
+
+def test_no_desktop_notifications_for_a_switched_off_platform(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        _add_items(client, "https://www.tiktok.com/@zeynep", "posts", 1)
+        _add_items(client, "https://x.com/m", "posts", 2)
+        client.put("/watch/platforms/x", json={"enabled": False})
+        body = client.get("/watch/notifications?after=0").json()
+        assert [n["title"] for n in body["notifications"]] == ["@zeynep · TikTok"]
+        assert body["last_id"] == client.app.state.watch.store.max_item_id()

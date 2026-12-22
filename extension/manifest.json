@@ -34,8 +34,8 @@
     },
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["lib/sites.js", "lib/youtube-link.js", "content/button.js", "content/youtube.js"],
-      "css": ["content/button.css"]
+      "js": ["lib/sites.js", "lib/youtube-link.js", "content/button.js", "content/youtube.js", "lib/profile-link.js", "content/watch-button.js"],
+      "css": ["content/button.css", "content/watch-button.css"]
     },
     {
       "matches": ["https://x.com/*"],

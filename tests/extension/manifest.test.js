@@ -81,3 +81,13 @@ test("the popup and the settings page both show the watch list", () => {
     assert.match(html, /src="lib\/watch-list.js"/, page);
   }
 });
+
+test("every watched site has the watch button and what it needs", () => {
+  const { content_scripts: scripts } = json("manifest.json");
+  for (const host of ["www.instagram.com", "x.com", "www.tiktok.com", "www.youtube.com"]) {
+    const entry = scripts.find((s) => s.matches.includes(`https://${host}/*`) && s.js.includes("content/watch-button.js"));
+    assert.ok(entry, host);
+    assert.ok(entry.js.indexOf("lib/profile-link.js") < entry.js.indexOf("content/watch-button.js"), host);
+    assert.ok(entry.css.includes("content/watch-button.css"), host);
+  }
+});

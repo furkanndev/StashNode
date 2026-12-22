@@ -100,9 +100,6 @@
   "noteStories": {
     "message": "Story'ler için sunucuda giriş gerekiyor"
   },
-  "noteLogin": {
-    "message": "Bu hesap için sunucuda giriş gerekiyor"
-  },
   "errWatch": {
     "message": "Takip değiştirilemedi."
   },

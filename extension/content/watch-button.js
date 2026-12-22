@@ -1,9 +1,10 @@
-// "Watch" / "Watching ✓" in the corner of a profile page on Instagram, X and TikTok. It only
-// talks to the background, which asks the StashNode server; the site itself is never asked.
+// "Watch" / "Watching ✓" in the corner of a profile page on Instagram, X, TikTok and
+// YouTube, while the server watches that site. It only talks to the background, which asks the
+// StashNode server; the site itself is never asked.
 (() => {
-  function watchButtonState(href, siteEnabled, status, busy = false) {
+  function watchButtonState(href, status, busy = false) {
     const profile = globalThis.StashProfileLink.profileFromUrl(href);
-    if (!siteEnabled || !profile || !status?.visible) return { show: false, label: "watchFollow", note: null };
+    if (!profile || !status?.visible) return { show: false, label: "watchFollow", note: null };
     const label = busy ? "watchBusy" : status.watched ? "watchFollowing" : "watchFollow";
     return { show: true, label, note: status.note ?? null };
   }
@@ -16,7 +17,6 @@
   }
 
   const t = (key) => chrome.i18n.getMessage(key);
-  const site = siteOf(location.hostname);
   const box = document.createElement("div");
   box.className = "stashnode-watch";
   box.hidden = true;
@@ -28,14 +28,13 @@
   box.append(note, button);
   document.documentElement.append(box);
 
-  let enabled = false; // until the setting has been read
   let status = null;
   let busy = false;
   let shownUrl = null;
   let ticket = 0;
 
   function draw() {
-    const state = watchButtonState(location.href, enabled, status, busy);
+    const state = watchButtonState(location.href, status, busy);
     box.hidden = !state.show;
     button.textContent = t(state.label);
     button.disabled = busy;
@@ -54,7 +53,7 @@
     if (location.href !== shownUrl) status = null;
     shownUrl = location.href;
     draw();
-    if (!enabled || !StashProfileLink.profileFromUrl(shownUrl)) return;
+    if (!StashProfileLink.profileFromUrl(shownUrl)) return;
     const mine = ++ticket;
     const answer = await chrome.runtime.sendMessage({ type: "watch-status", url: shownUrl }).catch(() => null);
     if (mine !== ticket) return; // the page moved on meanwhile
@@ -77,16 +76,10 @@
     draw();
   });
 
-  const apply = (sites) => {
-    enabled = isSiteEnabled(sites, site);
-    refresh();
-  };
-  chrome.storage.local.get("sites").then(({ sites }) => apply(sites));
+  refresh();
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local") return;
-    if (changes.sites) apply(changes.sites.newValue);
     // Changed in the popup or another tab, or the server was just set up.
-    else if (changes.watchChanged || changes.settings) refresh();
+    if (area === "local" && (changes.watchChanged || changes.settings)) refresh();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") refresh();

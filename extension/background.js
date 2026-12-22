@@ -120,9 +120,10 @@ async function watchList(settings, fresh) {
 function watchMatch(body, profile) {
   const match = (body.profiles || []).find((item) => StashProfileLink.sameProfile(profile, item));
   const cookies = body.cookies || {};
-  let note = null;
-  if (profile.platform === "instagram" && cookies.instagram === false) note = "noteStories";
-  if (profile.platform === "x" && cookies.x === false) note = "noteLogin";
+  const note = profile.platform === "instagram" && cookies.instagram === false ? "noteStories" : null;
+  // A server from before the switches names none; it could not watch YouTube.
+  const on = body.platforms ? body.platforms[profile.platform] === true : profile.platform !== "youtube";
+  if (!on) return { status: HIDDEN, id: null };
   return { status: { visible: true, watched: Boolean(match), note }, id: match?.id ?? null };
 }
 
@@ -149,6 +150,7 @@ async function watchToggle(url, expected) {
   if (!context) return HIDDEN;
   try {
     const { status, id } = watchMatch(await watchList(context.settings, true), context.profile);
+    if (!status.visible) return status; // switched off meanwhile
     if (typeof expected === "boolean" && status.watched !== expected) return status;
     if (id != null) {
       await watchFetch(context.settings, `/watch/profiles/${id}`, { method: "DELETE" });

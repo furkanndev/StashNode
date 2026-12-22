@@ -100,9 +100,6 @@
   "noteStories": {
     "message": "Stories need a login on the server"
   },
-  "noteLogin": {
-    "message": "This account needs a login on the server"
-  },
   "errWatch": {
     "message": "Could not change watching."
   },

@@ -167,11 +167,26 @@ test("watch-status is hidden off profiles, without a server, or when it does not
   assert.deepEqual(await ask(online.listeners, { type: "watch-status", url: "https://x.com/mehmet/status/1" }), hidden);
 });
 
-test("instagram without a watch cookie carries the stories note, x without one the login note", async () => {
+test("only instagram without a watch cookie carries a note", async () => {
   const { listeners } = load({ storage: { ...SETTINGS }, fetch: async () => json(watchBody([], { instagram: false, x: false, tiktok: false })) });
   assert.equal((await ask(listeners, { type: "watch-status", url: "https://www.instagram.com/ayse/" })).note, "noteStories");
-  assert.equal((await ask(listeners, { type: "watch-status", url: "https://x.com/m" })).note, "noteLogin");
+  assert.equal((await ask(listeners, { type: "watch-status", url: "https://x.com/m" })).note, null);
   assert.equal((await ask(listeners, { type: "watch-status", url: "https://www.tiktok.com/@z" })).note, null);
+});
+
+test("the button follows the server's platform switches", async () => {
+  const platforms = { instagram: true, x: false, tiktok: true, youtube: true };
+  const visible = async (body, url) => {
+    const { listeners } = load({ storage: { ...SETTINGS, sites: { tiktok: false } }, fetch: async () => json(body) });
+    return (await ask(listeners, { type: "watch-status", url })).visible;
+  };
+  const now = { ...watchBody(), platforms };
+  assert.equal(await visible(now, "https://x.com/m"), false);
+  assert.equal(await visible(now, "https://www.tiktok.com/@z"), true);
+  assert.equal(await visible(now, "https://www.youtube.com/@nasa/videos"), true);
+  // A server from before the switches: everything it could watch, which YouTube was not.
+  assert.equal(await visible(watchBody(), "https://x.com/m"), true);
+  assert.equal(await visible(watchBody(), "https://www.youtube.com/@nasa"), false);
 });
 
 test("watch-toggle adds and removes", async () => {

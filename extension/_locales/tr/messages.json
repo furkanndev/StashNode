@@ -95,7 +95,7 @@
     }
   },
   "noteStories": {
-    "message": "Story'ler için sunucuda giriş gerekiyor"
+    "message": "Story'ler ve çoğu zaman gönderiler için sunucuda giriş gerekiyor"
   },
   "errWatch": {
     "message": "Takip değiştirilemedi."

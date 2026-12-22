@@ -45,8 +45,8 @@ Eklentide indirme ve takip iki ayrı sekmede dursun, platformlar anahtarla açı
 
 ### 4. Cookie
 
-- Takipte yalnızca Instagram story cookie kullanır ve ister. Bu cookie Instagram gönderileri için kullanılmaz.
-- X, TikTok ve Instagram gönderileri her zaman girişsiz okunur. Platform giriş isterse durum "giriş gerekiyor" değil, hatadır ve geri çekilme uygulanır.
+- Takipte yalnızca Instagram cookie kullanır; story'ler için zorunludur. Aynı cookie, Instagram gönderileri girişsiz okunamadığında onlar için de kullanılır (kullanıcının kararı, 2026-12-23; §6'daki denemeden sonra). Önce her zaman girişsiz denenir; Instagram "çok fazla istek" derse cookie devreye girmez.
+- X, TikTok ve YouTube her zaman girişsiz okunur. Platform giriş isterse durum "giriş gerekiyor" değil, hatadır ve geri çekilme uygulanır.
 - Web'deki takip cookie listesinde yalnızca Instagram kalır. Elle konmuş `watch/x.txt` ve `watch/tiktok.txt` silinmez, okunmaz.
 - TikTok story'leri girişsiz denenir; alınamazsa gönderi takibini etkilemez.
 

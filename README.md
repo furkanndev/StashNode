@@ -295,7 +295,7 @@ Use **Send a test notification** in the web interface to check the setup. `WATCH
 
 | Platform | Posts | Stories | Cookie |
 | :--- | :--- | :--- | :--- |
-| Instagram | Posts and reels | Yes | Needed for stories (`watch/instagram.txt`). Posts are tried without one first; Instagram often asks to log in |
+| Instagram | Posts and reels | Yes | Needed for stories (`watch/instagram.txt`). Posts are tried without one first; Instagram usually refuses that, and then the same cookie is used |
 | X | The account's own posts (not reposts or replies) | — | Never used. X shows visitors only part of a profile and may refuse at times; private accounts cannot be watched |
 | TikTok | Videos and photos | When TikTok shows them to visitors | Never used |
 | YouTube | Videos and Shorts, from the channel's public feed | — | Never used |

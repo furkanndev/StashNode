@@ -95,7 +95,7 @@
     }
   },
   "noteStories": {
-    "message": "Stories need a login on the server"
+    "message": "Stories, and usually posts, need a login on the server"
   },
   "errWatch": {
     "message": "Could not change watching."

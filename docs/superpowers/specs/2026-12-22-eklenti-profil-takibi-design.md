@@ -1,6 +1,6 @@
 # StashNode eklentisinde profil takibi — tasarım
 
-Tarih: 2026-12-22 · Durum: taslak, onay bekliyor
+Tarih: 2026-12-22 · Durum: onay bekliyor (inceleyici sorularından sonra üç karar eklendi, "benim kararım" diye işaretli)
 
 Bu doküman, sunucudaki profil takibini (`docs/superpowers/specs/2026-12-21-profil-takibi-design.md`) tarayıcı eklentisinden kullanılır hale getirir. Sunucu tarafındaki kurallar (kontrol sıklığı, cookie'ler, bildirim kuralları) o dokümanda; burada tekrarlanmaz.
 
@@ -36,7 +36,7 @@ Kullanıcı Instagram, X veya TikTok'ta bir profile bakarken telefonu ya da web 
 - Sunucuyla yalnızca arka plan (`background.js`) konuşur; sayfa içindeki betikler ona mesaj gönderir. Sunucu adresi ve anahtar bugünkü ayarlardan (`settings.serverUrl`, `settings.apiKey`) gelir; sunucu için gereken tarayıcı izni ayarlar kaydedilirken zaten isteniyor.
 - Eklenti iki dilli (`_locales/tr`, `_locales/en`); her yeni metin iki dilde de tanımlı olur. Mevcut `manifest.test.js` bunu denetliyor.
 - Sitelerin aç/kapat anahtarları (`sites` ayarı) takip düğmesi için de geçerlidir.
-- Sunucu tarafında tek ek: yeni bildirimleri sırayla veren bir uç nokta (aşağıda). Diğer işler mevcut `/watch` uç noktalarıyla yapılır.
+- Sunucu tarafında iki değişiklik: yeni bildirimleri sırayla veren bir uç nokta (aşağıda) ve profil adresi kurallarının düzeltilmesi (§1). Diğer işler mevcut `/watch` uç noktalarıyla yapılır.
 
 ## Yaklaşımlar
 
@@ -56,7 +56,8 @@ Kullanıcı üç hedefi birden ve A yolunu onayladı.
 
 ### 1. Takip düğmesi
 
-- **Ne zaman görünür:** Sayfanın adresi bir profil adresiyse: `instagram.com/<ad>/` (ve `/<ad>/reels/`, `/<ad>/tagged/` gibi profil sekmeleri), `x.com/<ad>` (ve `/<ad>/media`, `/with_replies` gibi sekmeler), `tiktok.com/@<ad>`. Post, reel, story, tweet, video, arama, ana sayfa gibi adreslerde görünmez. Kurallar sunucudaki `parse_profile_url` ile aynıdır (aynı geçerli/geçersiz örnekler testlerde kullanılır). Siteler tek sayfa uygulaması olduğu için adres değişince düğme yeniden değerlendirilir.
+- **Ne zaman görünür:** Sayfanın adresi bir profil adresiyse: `instagram.com/<ad>/` (ve `/<ad>/reels/`, `/<ad>/tagged/` gibi profil sekmeleri), `x.com/<ad>` (ve `/<ad>/media`, `/with_replies` gibi sekmeler), `tiktok.com/@<ad>`. Post, reel, story, tweet, video, arama, ana sayfa gibi adreslerde görünmez. Siteler tek sayfa uygulaması olduğu için adres değişince düğme yeniden değerlendirilir.
+- **Profil adresi kuralları tek kaynaktan (benim kararım):** Geçerli ve geçersiz örnekler tek bir ortak test dosyasında (`tests/profile-links.json`) tutulur; hem eklentinin `node:test` testleri hem sunucunun pytest testleri onu okur. İnceleyici, sunucunun bugün bazı profil olmayan adresleri kabul ettiğini buldu: Instagram'ın yeni post adresi `instagram.com/<ad>/p/<kod>/` ve `/<ad>/reel/<kod>/`, `instagram.com/direct/…`, `x.com/compose/…`, `x.com/bookmarks`, `x.com/hashtag/…`, `x.com/jobs` gibi sayfalar. Bunlar her iki tarafta da reddedilir; yani sunucudaki `parse_profile_url` da düzeltilir (önceki tasarımın "post linki gelirse hata" kuralının hatası).
 - **Nerede:** Sayfanın sağ alt köşesinde sabit, küçük bir düğme. Profil adının yanına yerleştirilmez: bu sitelerin sayfa yapısı sık değişiyor.
 - **Durumlar:**
   - "Takip et" — hesap listede değil. Basınca sunucuya eklenir (`POST /watch/profiles`), düğme "Takipte ✓" olur.
@@ -105,6 +106,8 @@ Kullanıcı üç hedefi birden ve A yolunu onayladı.
 - Arka plan `chrome.alarms` ile 5 dakikada bir sorar. Tarayıcı açılırken ve eklenti kurulurken/güncellenirken de bir kez sorar.
 - Başlangıç noktası (`watchCursor`) eklentinin deposunda tutulur. Yoksa ilk sorgu `after` olmadan yapılır, gelen `last_id` kaydedilir, bildirim gösterilmez. Böylece kurulumda veya uzun aradan sonra ilk açılışta eski içerikler bildirilmez. Sunucu adresi değişince başlangıç noktası sıfırlanır.
 - Uzun aradan sonra (ör. tarayıcı 2 gün kapalı) birikmiş bildirimler: 24 saatten eski içerikler gösterilmez, yalnız başlangıç noktası ilerletilir. (Telefona 24 saat içinde gidemeyen bildirimin bırakılma kuralıyla aynı mantık.) Bunun için uç nokta her bildirimde içeriğin `first_seen_at` zamanını da verir; özet bildirimde gruptaki en yeni içeriğin zamanı.
+- **Resimsiz (benim kararım):** Bildirimlerde eklentinin kendi simgesi kullanılır, içeriğin önizleme resmi gösterilmez. Resim için tarayıcının Instagram/X/TikTok sunucularından resim çekmesi ve eklentinin o siteler için yeni izin istemesi gerekirdi; bu, "eklenti bu platformlara kendi isteğini atmaz" kuralına aykırı. Uç noktadaki `image_url` alanı eklenti tarafından kullanılmaz.
+- **Birden çok tarayıcı (benim kararım):** Eklenti hem Brave'de hem Firefox'ta kuruluysa ve ikisinde de anahtar açıksa, aynı içerik her tarayıcıda bir kez gösterilir. Bu "iki kez bildirim" sayılmaz: her tarayıcı ayrı bir yer gibi davranır, istenmeyen tarafta ayarlardaki anahtar kapatılır. Sunucuda tarayıcı başına kayıt tutulmaz.
 - Her bildirim `chrome.notifications.create` ile gösterilir; tıklanınca `click_url` yeni sekmede açılır ve bildirim kapanır. Bir sorguda en fazla 5 bildirim gösterilir; fazlası "ve N bildirim daha" diye tek bildirimde toplanır (tıklanınca takip listesi penceresi değil, sunucunun web sayfası açılır).
 - Başlangıç noktası, bildirimler gösterildikten sonra kaydedilir. Sorgu başarısız olursa (sunucu kapalı, anahtar yanlış) sessizce sonraki tura kalır; hata bildirimi gösterilmez.
 - Ayarlar sayfasına yeni bir anahtar: "Yeni içerikleri bu bilgisayarda da bildir" (varsayılan açık). Kapalıyken sorgu yapılmaz; tekrar açılınca başlangıç noktası sıfırlanır (kapalıyken birikenler bildirilmez).
@@ -124,7 +127,7 @@ Kullanıcı üç hedefi birden ve A yolunu onayladı.
 
 Projede eklenti testleri `node:test` ile yazılıyor (`tests/extension/`), sunucu testleri pytest ile.
 
-- Profil adresi çözümü: sunucudaki geçerli/geçersiz örneklerin aynısı + profil sekmeleri.
+- Profil adresi çözümü: ortak `tests/profile-links.json` örnekleri hem `node:test` hem pytest ile; profil sekmeleri, yeni Instagram post adresleri ve uygulama sayfaları dahil.
 - Bildirim kararı: başlangıç noktası yokken bildirim yok; varken yeni olanlar; 24 saatten eskiler gösterilmiyor; 5'ten fazlası tek bildirimde; ayar kapalıyken sorgu yok; adres değişince sıfırlanıyor.
 - `manifest.test.js`: yeni dosyalar mevcut, yeni metinler iki dilde.
 - Sunucu: `/watch/notifications` — `after` yokken boş + `last_id`; sessiz içerikler gelmiyor; özetleme eşiği; 50 sınırı ve `last_id`; API anahtarı.

@@ -44,6 +44,17 @@
     #watch details summary { margin: 4px 0; font-size: 13px; }
     #watch details ul { list-style: none; padding: 0; font-size: 13px; }
     #watchresult { overflow-wrap: anywhere; }
+    [data-panel="settings"] h3 { margin: 16px 0 8px; font-size: 14px; }
+    [data-panel="settings"] form + form { border-top: 1px solid #262626; margin-top: 16px; }
+    [data-panel="settings"] [role="status"] { margin: 10px 0 0; overflow-wrap: anywhere; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .row input { flex: 1 1 200px; margin-bottom: 0; }
+    .check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 14px; color: #f5f5f5; }
+    .check input { width: 20px; height: 20px; margin: 0; }
+    .cookies { list-style: none; padding: 0; }
+    .cookies li { padding: 10px 0; border-top: 1px solid #262626; }
+    .cookies button { padding: 5px 10px; font-size: 13px; }
+    .cookies p { margin: 4px 0; font-size: 13px; }
     summary { cursor: pointer; color: #d1a03e; font-size: 14px; margin-bottom: 10px; }
     .drawing { display: block; width: 100%; max-width: 430px; margin: 0 auto 8px; border-radius: 12px; }
     nav { text-align: center; }
@@ -72,6 +83,7 @@
       <button type="button" role="tab" data-tab="web"><span lang="tr">İndir (PC / Web)</span><span lang="en">Download (PC / Web)</span></button>
       <button type="button" role="tab" data-tab="iphone">iPhone</button>
       <button type="button" role="tab" data-tab="android">Android</button>
+      <button type="button" role="tab" data-tab="settings"><span lang="tr">Ayarlar</span><span lang="en">Settings</span></button>
     </div>
 
     <section id="keybox" hidden>
@@ -118,8 +130,8 @@
         <p id="watchresult" role="status"></p>
         <p id="watchchannels" class="muted"></p>
         <p id="watchnochannel" class="muted" hidden>
-          <span lang="tr">Bildirim kanalı ayarlı değil: yeni içerikler yalnızca aşağıdaki listede görünür. ntfy veya Telegram ayarı için README'deki "Profile watch" bölümüne bakın.</span>
-          <span lang="en">No notification channel is set: new items only show in the list below. See the "Profile watch" section of the README to set up ntfy or Telegram.</span>
+          <span lang="tr">Bildirim kanalı ayarlı değil: yeni içerikler yalnızca aşağıdaki listede görünür. ntfy veya Telegram'ı <a href="#settings">Ayarlar</a> sekmesinden ekleyin.</span>
+          <span lang="en">No notification channel is set: new items only show in the list below. Add ntfy or Telegram on the <a href="#settings">Settings</a> tab.</span>
         </p>
         <button type="button" class="plain" id="watchtest" hidden><span lang="tr">Test bildirimi gönder</span><span lang="en">Send a test notification</span></button>
         <ul id="watchlist"></ul>
@@ -388,6 +400,92 @@
       </section>
     </div>
 
+    <div data-panel="settings" hidden>
+      <section id="setlogin">
+        <h2 lang="tr">Ayarlar</h2>
+        <h2 lang="en">Settings</h2>
+        <p id="setnew" hidden>
+          <span lang="tr">Ayarlar için bir parola belirleyin (en az 8 karakter). İndirme, Kestirme ve eklenti bu parolayı istemez.</span>
+          <span lang="en">Choose a password for the settings (at least 8 characters). Downloads, the Shortcut and the extension do not ask for it.</span>
+        </p>
+        <p id="sethttp" class="bad" hidden>
+          <span lang="tr">Bu sayfa http ile açık: parola ağda şifrelenmeden gider. Varsa https adresini kullanın.</span>
+          <span lang="en">This page is open over http: the password travels the network unencrypted. Use the https address if you have one.</span>
+        </p>
+        <form id="setloginform" hidden>
+          <label for="setpass"><span lang="tr">Parola</span><span lang="en">Password</span></label>
+          <input id="setpass" type="password" autocomplete="current-password" required>
+          <div id="setrepeat" hidden>
+            <label for="setpass2"><span lang="tr">Parola (yeniden)</span><span lang="en">Password (again)</span></label>
+            <input id="setpass2" type="password" autocomplete="new-password">
+          </div>
+          <button type="submit" id="setenter"></button>
+        </form>
+        <p id="setloginresult" role="status"></p>
+      </section>
+
+      <div id="setbody" hidden>
+        <section>
+          <h2 lang="tr">Bildirimler</h2>
+          <h2 lang="en">Notifications</h2>
+          <form id="setntfy">
+            <h3>ntfy <small class="muted" data-source="ntfy"></small></h3>
+            <label for="ntfyurl"><span lang="tr">Sunucu adresi</span><span lang="en">Server address</span></label>
+            <input id="ntfyurl" type="text" inputmode="url" autocomplete="off" placeholder="https://ntfy.sh">
+            <label for="ntfytopic"><span lang="tr">Konu (tahmin edilmesi zor bir ad)</span><span lang="en">Topic (a hard-to-guess name)</span></label>
+            <input id="ntfytopic" type="text" autocomplete="off">
+            <label for="ntfytoken"><span lang="tr">Erişim anahtarı (isteğe bağlı)</span><span lang="en">Access token (optional)</span></label>
+            <input id="ntfytoken" type="password" autocomplete="off">
+            <div class="row"><button type="submit"><span lang="tr">Kaydet</span><span lang="en">Save</span></button><button type="button" class="plain" data-clear="ntfy" hidden><span lang="tr">Sil</span><span lang="en">Remove</span></button></div>
+            <p role="status"></p>
+          </form>
+          <form id="settelegram">
+            <h3>Telegram <small class="muted" data-source="telegram"></small></h3>
+            <label for="tgtoken"><span lang="tr">Bot anahtarı (Telegram'da @BotFather verir)</span><span lang="en">Bot token (from @BotFather in Telegram)</span></label>
+            <input id="tgtoken" type="password" autocomplete="off">
+            <label for="tgchat"><span lang="tr">Sohbet numarası (botunuza bir mesaj atıp Bul'a basın)</span><span lang="en">Chat id (send your bot a message, then press Find)</span></label>
+            <div class="row" style="margin-bottom: 12px"><input id="tgchat" type="text" autocomplete="off"><button type="button" class="plain" id="tgfind"><span lang="tr">Bul</span><span lang="en">Find</span></button></div>
+            <div class="row" id="tgchats"></div>
+            <div class="row"><button type="submit"><span lang="tr">Kaydet</span><span lang="en">Save</span></button><button type="button" class="plain" data-clear="telegram" hidden><span lang="tr">Sil</span><span lang="en">Remove</span></button></div>
+            <p role="status"></p>
+          </form>
+          <h3 lang="tr">Deneme</h3>
+          <h3 lang="en">Try it</h3>
+          <button type="button" class="plain" id="settest"><span lang="tr">Test bildirimi gönder (kayıtlı ayarlarla)</span><span lang="en">Send a test notification (with the saved settings)</span></button>
+          <p id="settestresult" role="status"></p>
+        </section>
+
+        <section>
+          <h2 lang="tr">Profil takibi</h2>
+          <h2 lang="en">Profile watch</h2>
+          <form id="setwatch">
+            <label class="check"><input id="watchon" type="checkbox"><span lang="tr">Takip açık</span><span lang="en">Watching is on</span></label>
+            <label for="watchevery"><span lang="tr">Kontrol aralığı (dakika, 15–1440)</span><span lang="en">Check interval (minutes, 15–1440)</span></label>
+            <input id="watchevery" type="number" min="15" max="1440" step="1" required>
+            <button type="submit"><span lang="tr">Kaydet</span><span lang="en">Save</span></button>
+            <p role="status"></p>
+          </form>
+        </section>
+
+        <section>
+          <h2 lang="tr">Cookie dosyaları</h2>
+          <h2 lang="en">Cookie files</h2>
+          <p class="muted" lang="tr">Siteye giriş yaptığınız tarayıcıdan Netscape biçiminde bir cookies.txt dışa aktarın ve buradan yükleyin. Dosyadan yalnızca o sitenin satırları saklanır.</p>
+          <p class="muted" lang="en">Export a Netscape-format cookies.txt from a browser signed in to the site and upload it here. Only that site's lines are kept.</p>
+          <p id="cookieresult" role="status"></p>
+          <h3 lang="tr">Profil takibi için</h3>
+          <h3 lang="en">For profile watch</h3>
+          <ul class="cookies" data-cookies="watch"></ul>
+          <h3 lang="tr">İndirmeler için</h3>
+          <h3 lang="en">For downloads</h3>
+          <ul class="cookies" data-cookies="download"></ul>
+          <input id="cookiefile" type="file" accept=".txt,text/plain" hidden>
+        </section>
+
+        <button type="button" class="plain" id="setlogout"><span lang="tr">Ayarlardan çık</span><span lang="en">Sign out of the settings</span></button>
+      </div>
+    </div>
+
     <nav>
       <a href="/health"><span lang="tr">Durum</span><span lang="en">Status</span> (/health)</a>
       <a href="/docs">API (/docs)</a>
@@ -438,7 +536,7 @@
     const ACTIVE = ["queued", "downloading", "already_queued"];
 
     function showTab(name) {
-      const known = ["web", "iphone", "android"].includes(name) ? name : "web";
+      const known = ["web", "iphone", "android", "settings"].includes(name) ? name : "web";
       document.querySelectorAll("[data-panel]").forEach((el) => { el.hidden = el.dataset.panel !== known; });
       document.querySelectorAll("[data-tab]").forEach((el) => { el.setAttribute("aria-selected", String(el.dataset.tab === known)); });
     }
@@ -812,6 +910,276 @@
       loadFolders();
       loadWatch();
     })();
+  </script>
+
+  <script>
+    // The Settings tab. Its password opens a session kept in this browser tab only.
+    Object.assign(TEXTS.tr, {
+      setSet: "Parolayı belirle", setEnter: "Giriş yap", setMismatch: "Parolalar aynı değil.", setEnded: "Oturum bitti, yeniden giriş yapın.",
+      saved: "Kaydedildi.", removed: "Silindi.", secretSaved: "Kayıtlı. Değiştirmek için yenisini yazın.",
+      fromWeb: "(buradan kaydedildi)", fromEnv: "(sunucunun ortam değişkenlerinden)",
+      clearAsk: "Buradan kaydedilen değerler silinsin mi? Sunucunun ortam değişkenlerinde varsa onlar geçerli olur.",
+      chatsNone: "Mesaj bulunamadı. Önce botunuza bir mesaj gönderin.", chatsPick: "Sohbeti seçin, sonra kaydedin.",
+      noChannelYet: "Önce bir bildirim kanalı kaydedin.",
+      c_missing: "yok", c_ok: "kayıtlı", c_expired: "süresi dolmuş", c_invalid: "okunamıyor", until: "geçerlilik sonu",
+      upload: "Yükle", tooBig: "Dosya en fazla 1 MB olabilir.", cookieAsk: "Bu cookie dosyası silinsin mi?",
+      mainAccount: "Ana hesabınızın cookie'sini yüklemeyin, ikincil bir hesap kullanın.",
+      downloadsChange: "Instagram indirmeleri bu hesapla yapılmaya başlar.",
+    });
+    Object.assign(TEXTS.en, {
+      setSet: "Set the password", setEnter: "Sign in", setMismatch: "The passwords differ.", setEnded: "The session ended, sign in again.",
+      saved: "Saved.", removed: "Removed.", secretSaved: "Saved. Type a new one to change it.",
+      fromWeb: "(saved here)", fromEnv: "(from the server's environment)",
+      clearAsk: "Remove the values saved here? The server's environment variables apply if there are any.",
+      chatsNone: "No messages found. Send your bot a message first.", chatsPick: "Pick the chat, then save.",
+      noChannelYet: "Save a notification channel first.",
+      c_missing: "none", c_ok: "saved", c_expired: "expired", c_invalid: "unreadable", until: "valid until",
+      upload: "Upload", tooBig: "The file can be at most 1 MB.", cookieAsk: "Remove this cookie file?",
+      mainAccount: "Do not upload your main account's cookie, use a secondary account.",
+      downloadsChange: "Instagram downloads will start using this account.",
+    });
+
+    const SESSION = "stashnode-settings-token";
+    const SITE_NAMES = { instagram: "Instagram", x: "X", tiktok: "TikTok", facebook: "Facebook", youtube: "YouTube" };
+    const settingsPanel = document.querySelector('[data-panel="settings"]');
+    let saved = null; // the last answer of GET /settings
+    let passwordSet = false;
+
+    function tell(element, text, kind) {
+      element.textContent = text;
+      element.className = kind || "";
+    }
+
+    async function settingsApi(path, method = "GET", body) {
+      const headers = { "X-Settings-Token": sessionStorage.getItem(SESSION) || "" };
+      const key = $("apikey").value.trim();
+      if (key) headers["X-API-Key"] = key;
+      if (body !== undefined) headers["Content-Type"] = "application/json";
+      let response;
+      try {
+        response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      } catch {
+        throw new Error(t("unreachable"));
+      }
+      const answer = await response.json().catch(() => null);
+      if (response.ok && answer !== null) return answer;
+      const detail = answer && typeof answer.detail === "string" ? answer.detail : errorText(answer, response.status);
+      throw Object.assign(new Error(detail), { status: response.status });
+    }
+
+    // Runs one action of the open settings; an ended session leads back to the password.
+    async function guarded(status, action) {
+      try {
+        await action();
+      } catch (error) {
+        if (error.status === 401) {
+          sessionStorage.removeItem(SESSION);
+          await loadSettings();
+          if (!$("setloginform").hidden) tell($("setloginresult"), t("setEnded"), "bad");
+        } else {
+          tell(status, error.message, "bad");
+        }
+      }
+    }
+
+    function drawLogin() {
+      $("setnew").hidden = passwordSet;
+      $("setrepeat").hidden = passwordSet;
+      $("setpass2").required = !passwordSet;
+      $("setpass").autocomplete = passwordSet ? "current-password" : "new-password";
+      $("setenter").textContent = t(passwordSet ? "setEnter" : "setSet");
+      $("sethttp").hidden = location.protocol !== "http:" || ["localhost", "127.0.0.1"].includes(location.hostname);
+    }
+
+    async function loadSettings() {
+      let open = false;
+      try {
+        passwordSet = (await settingsApi("/settings/status")).password_set;
+        $("setloginform").hidden = false;
+        tell($("setloginresult"), "");
+        if (passwordSet && sessionStorage.getItem(SESSION)) {
+          try {
+            saved = await settingsApi("/settings");
+            open = true;
+          } catch (error) {
+            if (error.status !== 401) throw error;
+            sessionStorage.removeItem(SESSION);
+          }
+        }
+      } catch (error) {
+        $("setloginform").hidden = true;
+        tell($("setloginresult"), error.message, "bad");
+      }
+      drawLogin();
+      $("setlogin").hidden = open;
+      $("setbody").hidden = !open;
+      if (open) fill(["ntfy", "telegram", "watch"]);
+    }
+
+    // Only the named groups are refilled, so saving one form keeps what is typed in another.
+    function fill(groups) {
+      if (groups.includes("ntfy")) {
+        $("ntfyurl").value = saved.ntfy.url || "";
+        $("ntfytopic").value = saved.ntfy.topic || "";
+        $("ntfytoken").value = "";
+      }
+      if (groups.includes("telegram")) {
+        $("tgtoken").value = "";
+        $("tgchat").value = saved.telegram.chat_id || "";
+        $("tgchats").replaceChildren();
+      }
+      if (groups.includes("watch")) {
+        $("watchon").checked = saved.watch.enabled;
+        $("watchevery").value = saved.watch.interval_minutes;
+      }
+      drawSettings();
+    }
+
+    function drawSettings() {
+      if (!saved) return;
+      $("ntfytoken").placeholder = saved.ntfy.token_saved ? t("secretSaved") : "";
+      $("tgtoken").placeholder = saved.telegram.token_saved ? t("secretSaved") : "";
+      document.querySelectorAll("[data-source]").forEach((el) => {
+        const source = saved[el.dataset.source].source;
+        el.textContent = source === "web" ? t("fromWeb") : source === "env" ? t("fromEnv") : "";
+      });
+      document.querySelectorAll("[data-clear]").forEach((el) => { el.hidden = saved[el.dataset.clear].source !== "web"; });
+      document.querySelectorAll("[data-cookies]").forEach((list) => {
+        const scope = list.dataset.cookies;
+        list.replaceChildren(...Object.entries(saved.cookies[scope]).map(([site, state]) => cookieRow(scope, site, state)));
+      });
+    }
+
+    function cookieRow(scope, site, { state, expires_at }) {
+      const item = document.createElement("li");
+      const line = document.createElement("div");
+      line.className = "row";
+      const text = document.createElement("span");
+      text.style.flex = "1 1 200px";
+      text.textContent = SITE_NAMES[site] + ": " + t("c_" + state) +
+        (expires_at ? " (" + t("until") + " " + new Date(expires_at).toLocaleDateString(lang) + ")" : "");
+      text.className = state === "ok" ? "ok" : state === "missing" ? "muted" : "bad";
+      line.append(text, smallButton(t("upload"), () => {
+        $("cookiefile").dataset.path = "/settings/cookies/" + scope + "/" + site;
+        $("cookiefile").value = "";
+        $("cookiefile").click();
+      }));
+      if (state !== "missing") {
+        line.append(smallButton(t("remove"), async () => {
+          if (confirm(t("cookieAsk"))) await changeCookie("DELETE", "/settings/cookies/" + scope + "/" + site);
+        }));
+      }
+      item.append(line);
+      if (site === "instagram") {
+        const warning = document.createElement("p");
+        warning.className = "bad";
+        warning.textContent = t("mainAccount") + (scope === "download" ? " " + t("downloadsChange") : "");
+        item.append(warning);
+      }
+      return item;
+    }
+
+    const changeCookie = (method, path, body) => guarded($("cookieresult"), async () => {
+      saved = await settingsApi(path, method, body);
+      drawSettings();
+      tell($("cookieresult"), t(method === "DELETE" ? "removed" : "saved"), "ok");
+      loadWatch();
+    });
+
+    $("cookiefile").addEventListener("change", async () => {
+      const [file] = $("cookiefile").files;
+      if (!file) return;
+      if (file.size > 1000000) return tell($("cookieresult"), t("tooBig"), "bad");
+      await changeCookie("PUT", $("cookiefile").dataset.path, { text: await file.text() });
+    });
+
+    function settingsForm(id, group, values) {
+      const form = $(id);
+      const status = form.querySelector('[role="status"]');
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const submit = form.querySelector('[type="submit"]');
+        submit.disabled = true;
+        await guarded(status, async () => {
+          saved = await settingsApi("/settings/" + group, "PUT", values());
+          fill([group]);
+          tell(status, t("saved"), "ok");
+          loadWatch();
+        });
+        submit.disabled = false;
+      });
+      form.querySelector("[data-clear]")?.addEventListener("click", async () => {
+        if (!confirm(t("clearAsk"))) return;
+        await guarded(status, async () => {
+          saved = await settingsApi("/settings/" + group, "DELETE");
+          fill([group]);
+          tell(status, t("removed"), "ok");
+          loadWatch();
+        });
+      });
+    }
+    settingsForm("setntfy", "ntfy", () => ({ url: $("ntfyurl").value, topic: $("ntfytopic").value, token: $("ntfytoken").value }));
+    settingsForm("settelegram", "telegram", () => ({ bot_token: $("tgtoken").value, chat_id: $("tgchat").value }));
+    settingsForm("setwatch", "watch", () => ({ enabled: $("watchon").checked, interval_minutes: Number($("watchevery").value) }));
+
+    $("tgfind").addEventListener("click", async () => {
+      const status = $("settelegram").querySelector('[role="status"]');
+      $("tgfind").disabled = true;
+      await guarded(status, async () => {
+        const { chats } = await settingsApi("/settings/telegram/chats", "POST", { bot_token: $("tgtoken").value });
+        $("tgchats").replaceChildren(...chats.map((chat) => smallButton(chat.name + " (" + chat.id + ")", () => { $("tgchat").value = chat.id; })));
+        tell(status, t(chats.length ? "chatsPick" : "chatsNone"), chats.length ? "ok" : "bad");
+      });
+      $("tgfind").disabled = false;
+    });
+
+    $("settest").addEventListener("click", async () => {
+      $("settest").disabled = true;
+      await guarded($("settestresult"), async () => {
+        const results = Object.entries((await settingsApi("/watch/test-notification", "POST")).results);
+        if (!results.length) return tell($("settestresult"), t("noChannelYet"), "bad");
+        const parts = results.map(([name, error]) => name + " " + (error === null ? t("sent") : t("failedTo") + " (" + error + ")"));
+        tell($("settestresult"), parts.join(", "), results.every(([, error]) => error === null) ? "ok" : "bad");
+      });
+      $("settest").disabled = false;
+    });
+
+    $("setloginform").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const password = $("setpass").value;
+      if (!passwordSet && password !== $("setpass2").value) return tell($("setloginresult"), t("setMismatch"), "bad");
+      $("setenter").disabled = true;
+      try {
+        const { token } = await settingsApi(passwordSet ? "/settings/login" : "/settings/password", "POST", { password });
+        sessionStorage.setItem(SESSION, token);
+        $("setpass").value = $("setpass2").value = "";
+        await loadSettings();
+      } catch (error) {
+        if (error.status === 409) await loadSettings();
+        tell($("setloginresult"), error.message, "bad");
+      }
+      $("setenter").disabled = false;
+    });
+
+    $("setlogout").addEventListener("click", () => {
+      sessionStorage.removeItem(SESSION);
+      saved = null;
+      loadSettings();
+    });
+
+    const settingsShown = () => { if (!settingsPanel.hidden && $("setbody").hidden) loadSettings(); };
+    document.querySelector('[data-tab="settings"]').addEventListener("click", settingsShown);
+    window.addEventListener("hashchange", settingsShown);
+    $("apikey").addEventListener("change", settingsShown);
+    document.querySelectorAll("[data-set-lang]").forEach((el) => {
+      el.addEventListener("click", () => {
+        drawLogin();
+        drawSettings();
+        settingsPanel.querySelectorAll('[role="status"]').forEach((status) => tell(status, ""));
+      });
+    });
+    drawLogin();
+    settingsShown();
   </script>
 </body>
 </html>

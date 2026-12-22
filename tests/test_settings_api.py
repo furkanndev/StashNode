@@ -254,3 +254,13 @@ def test_reset_password_ends_open_sessions(client: TestClient, tmp_path: Path, m
     assert settings_store.main(["reset-password"]) == 0
     assert client.get("/settings").status_code == 401
     assert client.get("/settings/status").json() == {"password_set": False}
+
+
+def test_home_page_has_settings_tab(client: TestClient) -> None:
+    html = client.get("/").text
+    assert 'data-tab="settings"' in html and 'data-panel="settings"' in html
+    assert '"/settings/login"' in html and "X-Settings-Token" in html
+    assert "Ana hesabınızın cookie'sini yüklemeyin" in html and "Do not upload your main account's cookie" in html
+    assert "Instagram indirmeleri bu hesapla yapılmaya başlar" in html
+    assert "Instagram downloads will start using this account" in html
+    assert html.index('data-panel="settings"') < html.index("<nav") < html.index("</main>")

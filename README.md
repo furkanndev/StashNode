@@ -11,6 +11,7 @@ A lightweight media downloader that runs in Docker on a home server. Using iOS S
 * **Atomic file writes:** Downloads are finished in `data/tmp/` first and then moved into the shared folder atomically, so iOS never sees a half-written file.
 * **Duplicate protection:** Strips tracking parameters (`?igsh=`, `?s=`, `?t=`, `utm_*`) and does not download the same video twice. If you delete the file over Samba, you can download it again.
 * **Profile watch:** Add X, Instagram or TikTok profiles and get a phone notification (ntfy and/or Telegram) when they share a new post or story. It only notifies; nothing is downloaded. See [Profile Watch](#profile-watch).
+* **Settings page:** Notification channels, profile watch options and cookie files can be set from the web interface, behind a password of their own, without a restart. See [Settings Page](#settings-page).
 * **Cookie hot-reload:** Drop `config/cookies/instagram.txt`, `x.txt` or `facebook.txt` in place and they are picked up without restarting the container.
 
 ---
@@ -101,6 +102,20 @@ Open the StashNode address in a browser. Paste the link on the **Download** tab 
 **If the address or port changes:** Addresses on the page are generated from the address you opened it with, so they update by themselves. Shortcuts on your phone, bookmarks and the examples in this file do not; change them by hand.
 
 ---
+
+## Settings Page
+
+The **Settings** tab of the web interface sets the notification channels, the profile watch options and the cookie files. Changes apply at once; the container does not have to be recreated.
+
+* **Password:** the first visit asks you to choose one (at least 8 characters). Whoever opens the tab first chooses it, so do this right after installing. Only this tab asks for it: downloads, the iOS Shortcut and the browser extension work as before. A session lasts 12 hours and ends when the server restarts or the browser tab closes.
+* **Forgotten or changed password:** remove it on the server, then choose a new one on the page. Saved settings stay.
+  ```bash
+  docker exec stashnode python -m app.settings_store reset-password
+  ```
+  In a NextLoom install the container is called `hlapp-stashnode`.
+* **Page or environment:** a section saved on the page (ntfy, Telegram or profile watch) replaces all of its environment variables. **Remove** goes back to them.
+* **Cookie files:** choose the `cookies.txt` for a site; the file must contain a valid login for it. Only that site's lines are stored, even if the export contains every site you use. Files placed by hand in the folders below also show up here.
+* **Secrets:** tokens and cookies are never shown again once saved. They are stored unencrypted on the server (`data/stashnode.db` and `config/cookies/`), like the values in a compose file.
 
 ## Android
 
@@ -267,10 +282,10 @@ The server checks every profile about every 45 minutes (`WATCH_INTERVAL_MINUTES`
 
 ### Notifications: ntfy and Telegram
 
-Set one or both in `.env`, then recreate the container. Without any channel, new items only show in the web interface.
+Set one or both on the [Settings page](#settings-page), or with the environment variables below followed by recreating the container. Without any channel, new items only show in the web interface.
 
 * **ntfy:** install the ntfy app on your phone and subscribe to a topic with a hard-to-guess name. Set `NTFY_URL` (for example `https://ntfy.sh`, or your own ntfy server) and `NTFY_TOPIC`. `NTFY_TOKEN` is optional, for servers that need an access token.
-* **Telegram:** create a bot with [@BotFather](https://t.me/BotFather) and set `TELEGRAM_BOT_TOKEN`. Send your bot a message, open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id` into `TELEGRAM_CHAT_ID`.
+* **Telegram:** create a bot with [@BotFather](https://t.me/BotFather) and set `TELEGRAM_BOT_TOKEN`. Send your bot a message; **Find** on the Settings page then fills in the chat id. (For `TELEGRAM_CHAT_ID`, open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id`.)
 
 Use **Send a test notification** in the web interface to check the setup. `WATCH_ENABLED=false` turns watching off.
 
@@ -282,7 +297,7 @@ Use **Send a test notification** in the web interface to check the setup. `WATCH
 | X | The account's own posts (not reposts or replies) | — | Needed (`watch/x.txt`) |
 | TikTok | Videos and photos | Yes | Not needed |
 
-Watch cookies go in **`config/cookies/watch/`** (`instagram.txt`, `x.txt`, `tiktok.txt`, Netscape format as in [Adding Cookies](#adding-cookies-if-instagram--x--facebook-fail)). They are used only by profile watch and **do not change how downloads work**; downloads keep using `config/cookies/` alone. A feed whose cookie is missing shows **login required** and starts on its own once the file is in place.
+Upload watch cookies on the [Settings page](#settings-page), or put them in **`config/cookies/watch/`** (`instagram.txt`, `x.txt`, `tiktok.txt`, Netscape format as in [Adding Cookies](#adding-cookies-if-instagram--x--facebook-fail)). They are used only by profile watch and **do not change how downloads work**; downloads keep using `config/cookies/` alone. A feed whose cookie is missing shows **login required** and starts on its own once the file is in place.
 
 > **Use a secondary account for watch cookies, never your main account.** Automated checking breaks the platforms' terms of use, and the account whose cookie is used may be limited or banned. Keep the watch list short and the interval long.
 
@@ -291,7 +306,7 @@ Watch cookies go in **`config/cookies/watch/`** (`instagram.txt`, `x.txt`, `tikt
 Instagram may block anonymous server requests, and age-restricted content on X may require a session. Instagram shows stories and highlights only to a signed-in viewer, so they need `instagram.txt` when they are sent from the iOS Shortcut or the web page (the browser extension does not need it).
 
 1. For safety, sign in to the site in a browser with a **secondary/throwaway account** and export the cookie file with an extension that exports Netscape-format `cookies.txt` (e.g. *Get cookies.txt LOCALLY*).
-2. Put the file at this location on the server (no container restart needed):
+2. Upload it on the [Settings page](#settings-page) under **For downloads**, or put the file at this location on the server (no container restart needed):
    * `config/cookies/instagram.txt`
    * `config/cookies/x.txt`
    * `config/cookies/facebook.txt`
@@ -324,6 +339,8 @@ If `API_KEY` is set in `.env`, all endpoints except `/health` require an `X-API-
 | `POST /watch/profiles/{id}/pause` · `resume` · `check` | Pauses, resumes or checks a profile now (`check` at most every 2 minutes) |
 | `GET /watch/profiles/{id}/items?limit=20` | Items recently found on a profile |
 | `POST /watch/test-notification` | Sends a test notification to every configured channel |
+| `GET /settings/status` · `POST /settings/password` · `POST /settings/login` | Whether a settings password exists, choosing the first one, and opening a session (`{"token": "..."}`) |
+| `GET /settings` · `PUT`/`DELETE /settings/{ntfy, telegram, watch}` · `PUT`/`DELETE /settings/cookies/{watch, download}/{site}` | Settings page; need the session in an `X-Settings-Token` header |
 | `GET /watch/notifications?after=<id>` | New items as ready notifications, for the browser extension (without `after`: only the current `last_id`) |
 
 ## Version and Build Number

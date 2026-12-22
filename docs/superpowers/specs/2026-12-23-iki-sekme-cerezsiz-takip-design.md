@@ -54,11 +54,17 @@ Eklentide indirme ve takip iki ayrı sekmede dursun, platformlar anahtarla açı
 
 - `youtube.com/@ad`, `/channel/UC…`, `/c/ad`, `/user/ad` kabul edilir. Kanal numarası kanal sayfasından bulunur, videolar RSS akışından okunur. Shorts da akışta gelir.
 
-### 6. Açık nokta: Instagram gönderileri
+### 6. Girişsiz okuma denemesinin sonucu (2026-12-23, geliştirme bilgisayarından)
 
-Tek denemede girişsiz okuma "kullanıcı bulunamadı" verdi. Çalışan bir girişsiz yol kanıtlanmadan bu bölüm bitmiş sayılmaz. O zamana kadar Instagram gönderilerinin bugünkü davranışı değişmez. Yol bulunamazsa cookie istenmez, kullanıcıya dönülür.
+Instagram gönderileri için geçme ölçütü sağlanmadı; bugünkü davranış değişmedi (önce girişsiz, olmazsa takip cookie'siyle). Denenen yollar, birer hesapta:
 
-X'in girişsiz okunduğu tek hesapta ve tek bilgisayarda görüldü; asıl sunucuda 3 hesapla doğrulanır.
+| Yol | Sonuç |
+| :--- | :--- |
+| gallery-dl gönderi listesi | "kullanıcı bulunamadı" |
+| Profil bilgisi isteği (`web_profile_info`) | HTTP 429 |
+| Profilin gömme sayfası (`/<ad>/embed/`) | HTTP 200, ama sayfada gönderi yok; tarayıcıda sonradan yükleniyor |
+
+X: ilk denemede 1 hesap okundu. Aynı anda yapılan ikinci denemede 2 hesabın bağlantısı koptu, 1 hesaptan 50 saniyede cevap gelmedi. Sebep bilinmiyor (X, ağ veya aynı anda istek). Asıl sunucuda 3 hesapla, sırayla denenmeli.
 
 ### 7. Testler
 

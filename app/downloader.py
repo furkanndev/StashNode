@@ -29,6 +29,7 @@ import gallery_dl.util
 import yt_dlp
 
 from app.config import Settings
+from app.cookie_files import _COOKIE_CANDIDATES, WorkingCopy, find_cookie_file
 from app.url_utils import (
     MediaKind,
     UnsupportedURLError,
@@ -41,14 +42,6 @@ logger = logging.getLogger("stashnode.downloader")
 _VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".mov", ".m4v"}
 _IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".jfif", ".heic", ".avif"}
 _MEDIA_EXTENSIONS = _VIDEO_EXTENSIONS | _IMAGE_EXTENSIONS
-
-_COOKIE_CANDIDATES: dict[str, tuple[str, ...]] = {
-    "instagram": ("instagram.txt", "instagram_cookies.txt"),
-    "x": ("x.txt", "x_cookies.txt", "twitter.txt", "twitter_cookies.txt"),
-    "tiktok": ("tiktok.txt", "tiktok_cookies.txt"),
-    "facebook": ("facebook.txt", "facebook_cookies.txt"),
-    "youtube": ("youtube.txt", "youtube_cookies.txt"),
-}
 
 # 4K does not fit the container's memory, and long videos would block the queue.
 _YOUTUBE_MAX_HEIGHT = 1080
@@ -150,15 +143,6 @@ class _StashDownloadJob(gallery_dl.job.DownloadJob):
     def _record_file(self, pathfmt: Any) -> None:
         if pathfmt and getattr(pathfmt, "path", None):
             self._collected.append((Path(pathfmt.path), dict(pathfmt.kwdict)))
-
-
-def find_cookie_file(platform: str, cookies_dir: Path) -> Path | None:
-    """Return the first non-empty Netscape cookie file found for the platform."""
-    for name in _COOKIE_CANDIDATES.get(platform, ()):
-        candidate = cookies_dir / name
-        if candidate.is_file() and candidate.stat().st_size > 0:
-            return candidate
-    return None
 
 
 def get_cookie_status(cookies_dir: Path) -> dict[str, bool]:
@@ -634,7 +618,8 @@ def _resolve_share_url_if_needed(
                 jar.load(str(cookie_file), ignore_discard=True, ignore_expires=True)
                 handlers.append(urllib.request.HTTPCookieProcessor(jar))
             except Exception as exc:
-                logger.debug("Ignoring unreadable cookie file during share resolve: %s", exc)
+                # Not the error itself: it quotes the cookie line it stopped at.
+                logger.debug("Ignoring unreadable cookie file during share resolve: %s", type(exc).__name__)
 
     # Facebook, iPhone kimliğine yönlendirme yerine mobil paylaşım sayfasını döndürür.
     user_agent = (
@@ -770,8 +755,10 @@ class VideoDownloader:
             "logger": _YtDlpLogger(),
             "progress_hooks": [self._note_progress],
         }
+        cookies: WorkingCopy | None = None
         if cookie_file is not None:
-            ydl_opts["cookiefile"] = str(cookie_file)
+            cookies = WorkingCopy(platform, cookie_file, job_tmp_dir / cookie_file.name)
+            ydl_opts["cookiefile"] = str(cookies.path)
         if platform == "youtube":
             ydl_opts.update(_youtube_options(self.settings.max_video_height))
 
@@ -782,6 +769,9 @@ class VideoDownloader:
             raise MediaDownloadError(_friendly_download_error(platform, str(exc))) from exc
         except Exception as exc:
             raise MediaDownloadError(f"İndirme sırasında beklenmeyen hata: {exc}") from exc
+        finally:
+            if cookies is not None:
+                cookies.give_back()
 
         if not isinstance(info, dict):
             raise MediaDownloadError("Medya bilgisi alınamadı.")

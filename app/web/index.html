@@ -435,14 +435,14 @@
             <label for="ntfytopic"><span lang="tr">Konu (tahmin edilmesi zor bir ad)</span><span lang="en">Topic (a hard-to-guess name)</span></label>
             <input id="ntfytopic" type="text" autocomplete="off">
             <label for="ntfytoken"><span lang="tr">Erişim anahtarı (isteğe bağlı)</span><span lang="en">Access token (optional)</span></label>
-            <input id="ntfytoken" type="password" autocomplete="off">
+            <input id="ntfytoken" type="password" autocomplete="new-password">
             <div class="row"><button type="submit"><span lang="tr">Kaydet</span><span lang="en">Save</span></button><button type="button" class="plain" data-clear="ntfy" hidden><span lang="tr">Sil</span><span lang="en">Remove</span></button></div>
             <p role="status"></p>
           </form>
           <form id="settelegram">
             <h3>Telegram <small class="muted" data-source="telegram"></small></h3>
             <label for="tgtoken"><span lang="tr">Bot anahtarı (Telegram'da @BotFather verir)</span><span lang="en">Bot token (from @BotFather in Telegram)</span></label>
-            <input id="tgtoken" type="password" autocomplete="off">
+            <input id="tgtoken" type="password" autocomplete="new-password">
             <label for="tgchat"><span lang="tr">Sohbet numarası (botunuza bir mesaj atıp Bul'a basın)</span><span lang="en">Chat id (send your bot a message, then press Find)</span></label>
             <div class="row" style="margin-bottom: 12px"><input id="tgchat" type="text" autocomplete="off"><button type="button" class="plain" id="tgfind"><span lang="tr">Bul</span><span lang="en">Find</span></button></div>
             <div class="row" id="tgchats"></div>
@@ -462,7 +462,7 @@
             <label class="check"><input id="watchon" type="checkbox"><span lang="tr">Takip açık</span><span lang="en">Watching is on</span></label>
             <label for="watchevery"><span lang="tr">Kontrol aralığı (dakika, 15–1440)</span><span lang="en">Check interval (minutes, 15–1440)</span></label>
             <input id="watchevery" type="number" min="15" max="1440" step="1" required>
-            <button type="submit"><span lang="tr">Kaydet</span><span lang="en">Save</span></button>
+            <div class="row"><button type="submit"><span lang="tr">Kaydet</span><span lang="en">Save</span></button><button type="button" class="plain" data-clear="watch" hidden><span lang="tr">Sil</span><span lang="en">Remove</span></button></div>
             <p role="status"></p>
           </form>
         </section>
@@ -902,6 +902,7 @@
         if (health.auth_enabled) {
           $("keybox").hidden = false;
           $("apikey").value = localStorage.getItem("stashnode-api-key") || "";
+          window.dispatchEvent(new Event("stashnode-key"));  // the Settings tab may be waiting for it
         }
       } catch (error) {
         say(error.message, "bad");
@@ -916,7 +917,7 @@
     // The Settings tab. Its password opens a session kept in this browser tab only.
     Object.assign(TEXTS.tr, {
       setSet: "Parolayı belirle", setEnter: "Giriş yap", setMismatch: "Parolalar aynı değil.", setEnded: "Oturum bitti, yeniden giriş yapın.",
-      saved: "Kaydedildi.", removed: "Silindi.", secretSaved: "Kayıtlı. Değiştirmek için yenisini yazın.",
+      saved: "Kaydedildi.", tokenGone: "Kaydedildi. Adres değiştiği için eski erişim anahtarı silindi; sunucu anahtar istiyorsa yeniden girin.", removed: "Silindi.", secretSaved: "Kayıtlı. Değiştirmek için yenisini yazın.",
       fromWeb: "(buradan kaydedildi)", fromEnv: "(sunucunun ortam değişkenlerinden)",
       clearAsk: "Buradan kaydedilen değerler silinsin mi? Sunucunun ortam değişkenlerinde varsa onlar geçerli olur.",
       chatsNone: "Mesaj bulunamadı. Önce botunuza bir mesaj gönderin.", chatsPick: "Sohbeti seçin, sonra kaydedin.",
@@ -928,7 +929,7 @@
     });
     Object.assign(TEXTS.en, {
       setSet: "Set the password", setEnter: "Sign in", setMismatch: "The passwords differ.", setEnded: "The session ended, sign in again.",
-      saved: "Saved.", removed: "Removed.", secretSaved: "Saved. Type a new one to change it.",
+      saved: "Saved.", tokenGone: "Saved. The address changed, so the old access token was removed; enter it again if the server needs one.", removed: "Removed.", secretSaved: "Saved. Type a new one to change it.",
       fromWeb: "(saved here)", fromEnv: "(from the server's environment)",
       clearAsk: "Remove the values saved here? The server's environment variables apply if there are any.",
       chatsNone: "No messages found. Send your bot a message first.", chatsPick: "Pick the chat, then save.",
@@ -973,9 +974,8 @@
         await action();
       } catch (error) {
         if (error.status === 401) {
-          sessionStorage.removeItem(SESSION);
-          await loadSettings();
-          if (!$("setloginform").hidden) tell($("setloginresult"), t("setEnded"), "bad");
+          await loadSettings();  // tells an ended session from a wrong API key
+          if (!$("setloginform").hidden && $("setbody").hidden) tell($("setloginresult"), t("setEnded"), "bad");
         } else {
           tell(status, error.message, "bad");
         }
@@ -992,6 +992,7 @@
     }
 
     async function loadSettings() {
+      const first = !saved;
       let open = false;
       try {
         passwordSet = (await settingsApi("/settings/status")).password_set;
@@ -1013,7 +1014,8 @@
       drawLogin();
       $("setlogin").hidden = open;
       $("setbody").hidden = !open;
-      if (open) fill(["ntfy", "telegram", "watch"]);
+      // Signing in again after the session ended keeps what was typed but not saved.
+      if (open) fill(first ? ["ntfy", "telegram", "watch"] : []);
     }
 
     // Only the named groups are refilled, so saving one form keeps what is typed in another.
@@ -1101,9 +1103,10 @@
         const submit = form.querySelector('[type="submit"]');
         submit.disabled = true;
         await guarded(status, async () => {
+          const hadToken = saved.ntfy.token_saved;
           saved = await settingsApi("/settings/" + group, "PUT", values());
           fill([group]);
-          tell(status, t("saved"), "ok");
+          tell(status, t(hadToken && !saved.ntfy.token_saved ? "tokenGone" : "saved"), "ok");
           loadWatch();
         });
         submit.disabled = false;
@@ -1171,6 +1174,7 @@
     document.querySelector('[data-tab="settings"]').addEventListener("click", settingsShown);
     window.addEventListener("hashchange", settingsShown);
     $("apikey").addEventListener("change", settingsShown);
+    window.addEventListener("stashnode-key", settingsShown);
     document.querySelectorAll("[data-set-lang]").forEach((el) => {
       el.addEventListener("click", () => {
         drawLogin();

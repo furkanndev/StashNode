@@ -80,6 +80,10 @@ def _ntfy_values(data: dict[str, Any], current: Settings) -> dict[str, str | Non
         valid = parts.scheme in ("http", "https") and bool(parts.hostname) and (parts.port or 1) > 0
     except ValueError:
         valid = False
+    if valid and (parts.username is not None or parts.password is not None):
+        raise _bad("Adrese kullanıcı adı veya parola yazmayın; erişim anahtarını kendi kutusuna girin.")
+    if valid and (parts.path or "?" in url or "#" in url):
+        raise _bad("Yalnızca sunucu adresini yazın (ör. https://ntfy.sh); konuyu kendi kutusuna girin.")
     if not valid or len(url) > 300 or re.search(r"[\s\x00-\x1f\x7f]", url):
         raise _bad("ntfy adresi http:// veya https:// ile başlamalı (ör. https://ntfy.sh).")
     topic = _text(data, "topic")

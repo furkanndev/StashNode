@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, replace
 from typing import Any, Callable, Protocol
+from urllib.parse import urlsplit
 
 from app.config import Settings
 from app.watch.profiles import PLATFORM_LABEL, FeedKind, Platform, profile_url
@@ -41,8 +42,20 @@ class Channel(Protocol):
     def send(self, notification: Notification) -> None: ...
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would repeat the request elsewhere as an empty GET, token included, and report success."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        parts = urlsplit(newurl)
+        port = f":{parts.port}" if parts.port else ""
+        raise NotifyError(f"Adres {parts.scheme}://{parts.hostname}{port} adresine yönlendiriyor; ayarlara onu yazın.")
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
 def _urlopen(request: urllib.request.Request, timeout: float) -> bytes:
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with _opener.open(request, timeout=timeout) as response:
         return response.read()
 
 

@@ -205,3 +205,36 @@ def test_telegram_send_error_hides_the_token() -> None:
 
     results = deliver([TelegramChannel(BOT, "42", opener=opener)], N)
     assert results["telegram"] and BOT not in results["telegram"]
+
+
+def test_a_redirecting_address_is_an_error_and_gets_no_token() -> None:
+    """urllib would follow it as an empty GET, token included, and call that delivered."""
+    import http.server
+    import threading
+
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(301)
+            self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/yeni")
+            self.end_headers()
+
+        def do_GET(self):
+            seen.append(self.headers.get("Authorization"))
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(NotifyError) as caught:
+            NtfyChannel(f"http://127.0.0.1:{server.server_port}", "t", "tk_abc").send(N)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert seen == [] and f"http://127.0.0.1:{server.server_port}" in str(caught.value)

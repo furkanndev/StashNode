@@ -176,6 +176,8 @@ def test_delete_returns_to_env(tmp_path: Path) -> None:
     ("ntfy", {"url": "https://", "topic": "a"}), ("ntfy", {"url": "https://a b", "topic": "a"}),
     ("ntfy", {"url": "https://a:xx", "topic": "a"}), ("ntfy", {"url": "https://ntfy.sh", "topic": "a/b"}),
     ("ntfy", {"url": "https://ntfy.sh"}), ("ntfy", {"url": 5, "topic": "a"}),
+    ("ntfy", {"url": "https://ayse:gizli@ntfy.example", "topic": "a"}), ("ntfy", {"url": "https://ntfy.sh/konum", "topic": "a"}),
+    ("ntfy", {"url": "https://ntfy.sh?x=1", "topic": "a"}), ("ntfy", {"url": "https://ntfy.sh#x", "topic": "a"}),
     ("ntfy", {"url": "https://ntfy.sh", "topic": "a", "token": "a\nb"}),
     ("telegram", {"bot_token": "abc", "chat_id": "1"}), ("telegram", {"chat_id": "1"}),
     ("telegram", {"bot_token": BOT, "chat_id": "ayşe"}), ("telegram", {"bot_token": BOT}),
@@ -264,3 +266,7 @@ def test_home_page_has_settings_tab(client: TestClient) -> None:
     assert "Instagram indirmeleri bu hesapla yapılmaya başlar" in html
     assert "Instagram downloads will start using this account" in html
     assert html.index('data-panel="settings"') < html.index("<nav") < html.index("</main>")
+    for group in ("ntfy", "telegram", "watch"):
+        assert f'data-clear="{group}"' in html
+    for box in ("ntfytoken", "tgtoken"):  # or a password manager fills the settings password in
+        assert f'id="{box}" type="password" autocomplete="new-password"' in html

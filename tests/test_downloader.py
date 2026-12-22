@@ -140,6 +140,7 @@ def test_video_downloader_ytdlp_atomic_install_and_cleanup(
     class FakeYoutubeDL:
         def __init__(self, opts: dict) -> None:
             captured_opts.update(opts)
+            assert Path(opts["cookiefile"]).is_file()
 
         def __enter__(self):
             return self
@@ -169,7 +170,10 @@ def test_video_downloader_ytdlp_atomic_install_and_cleanup(
     dl = VideoDownloader(settings)
     result = dl.download("https://www.instagram.com/reel/C8abc/", "instagram", job_id=7, media_kind="reel")
 
-    assert captured_opts["cookiefile"] == str(cookie_file)
+    # yt-dlp rewrites its cookie file: it works on a copy, gone afterwards.
+    assert captured_opts["cookiefile"] == str(settings.tmp_dir / "job_7" / "instagram.txt")
+    assert not Path(captured_opts["cookiefile"]).exists()
+    assert cookie_file.read_text(encoding="utf-8") == "# cookie"
     assert result.author == "creator"
     assert result.title == "Test Reel"
     assert result.relative_paths == ["instagram/2026-12-02_creator_C8abc.mp4"]

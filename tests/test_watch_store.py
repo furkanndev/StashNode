@@ -215,3 +215,24 @@ def test_recheck_login_only_touches_waiting_feeds_of_the_platform(store: WatchSt
     _save(store, posts.id, last_error_auth=True, failures=3, success=False)
     store.recheck_login("instagram", NOW)
     assert {f.id for f in store.due_feeds(NOW)} == {posts.id, stories.id}
+
+
+def test_switched_off_platform_is_neither_due_nor_waited_for(store: WatchStore) -> None:
+    store.add_profile(ProfileRef("x", "m"), NOW)
+    tiktok = store.add_profile(ProfileRef("tiktok", "z"), LATER)
+    assert {f.platform for f in store.due_feeds(LATER, frozenset({"x"}))} == {"tiktok"}
+    # Its overdue feed must not wake the loop every second either.
+    assert store.next_due_at(frozenset({"x"})) == LATER
+    assert store.next_due_at(frozenset({"x", "tiktok"})) is None
+    assert store.next_due_at() == NOW and tiktok.platform == "tiktok"
+
+
+def test_drop_pending_only_touches_the_platform(store: WatchStore) -> None:
+    x = store.add_profile(ProfileRef("x", "m"), NOW)
+    tiktok = store.add_profile(ProfileRef("tiktok", "z"), NOW)
+    store.add_items(x.id, [_item("posts:1")], "pending", NOW)
+    store.add_items(x.id, [_item("posts:2")], "notified", NOW)
+    store.add_items(tiktok.id, [_item("posts:3")], "pending", NOW)
+    store.drop_pending("x")
+    assert {i.key: i.state for i in store.recent_items(x.id, 9)} == {"posts:1": "dropped", "posts:2": "notified"}
+    assert [i.key for i in store.pending_items()] == ["posts:3"]

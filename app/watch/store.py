@@ -7,7 +7,7 @@ import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Collection, Literal
 
 from app.watch.profiles import FeedKind, Platform, ProfileRef, feeds_for
 
@@ -78,6 +78,10 @@ _FEED_SELECT = """
     SELECT f.*, p.platform, p.username, p.added_at AS profile_added_at
     FROM watch_feeds f JOIN watched_profiles p ON p.id = f.profile_id
 """
+
+
+def _marks(values: Collection[object]) -> str:
+    return ",".join("?" * len(values))
 
 
 def _profile(row: sqlite3.Row) -> Profile:
@@ -235,20 +239,23 @@ class WatchStore:
             row = self._conn.execute(_FEED_SELECT + " WHERE f.id = ?", (feed_id,)).fetchone()
             return _feed(row) if row else None
 
-    def due_feeds(self, now: str) -> list[Feed]:
+    def due_feeds(self, now: str, off: frozenset[str] = frozenset()) -> list[Feed]:
+        """Feeds whose time has come, except on the platforms switched off."""
         with self._lock:
             rows = self._conn.execute(
-                _FEED_SELECT + " WHERE p.paused = 0 AND f.next_check_at <= ? ORDER BY f.next_check_at, f.id",
-                (now,),
+                _FEED_SELECT + f" WHERE p.paused = 0 AND p.platform NOT IN ({_marks(off)}) AND f.next_check_at <= ? "
+                "ORDER BY f.next_check_at, f.id",
+                (*off, now),
             )
             return [_feed(row) for row in rows.fetchall()]
 
-    def next_due_at(self) -> str | None:
-        """Earliest next check among feeds of profiles that are not paused."""
+    def next_due_at(self, off: frozenset[str] = frozenset()) -> str | None:
+        """Earliest next check among the feeds due_feeds() can return."""
         with self._lock:
             row = self._conn.execute(
                 "SELECT MIN(f.next_check_at) FROM watch_feeds f "
-                "JOIN watched_profiles p ON p.id = f.profile_id WHERE p.paused = 0"
+                f"JOIN watched_profiles p ON p.id = f.profile_id WHERE p.paused = 0 AND p.platform NOT IN ({_marks(off)})",
+                (*off,),
             ).fetchone()
             return row[0] if row else None
 
@@ -346,10 +353,19 @@ class WatchStore:
             rows = self._conn.execute("SELECT * FROM watch_items WHERE state = 'pending' ORDER BY id").fetchall()
             return [_item(row) for row in rows]
 
+    def drop_pending(self, platform: Platform) -> None:
+        with self._lock:
+            self._conn.execute(
+                "UPDATE watch_items SET state = 'dropped' WHERE state = 'pending' "
+                "AND profile_id IN (SELECT id FROM watched_profiles WHERE platform = ?)",
+                (platform,),
+            )
+            self._conn.commit()
+
     def set_state(self, item_ids: list[int], state: ItemState, now: str | None) -> None:
         if not item_ids:
             return
-        marks = ",".join("?" * len(item_ids))
+        marks = _marks(item_ids)
         with self._lock:
             if state == "notified":
                 self._conn.execute(

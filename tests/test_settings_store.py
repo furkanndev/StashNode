@@ -158,3 +158,15 @@ def test_reset_password_command_drops_sessions(tmp_path: Path, monkeypatch, caps
 
 def test_unknown_command(capsys) -> None:
     assert settings_store.main([]) == 2
+
+
+def test_watch_switches_are_kept_apart_from_the_watch_group(store: SettingsStore) -> None:
+    assert store.watch_off() == frozenset()
+    store.set_watch_platform("x", False)
+    store.set_watch_platform("tiktok", False)
+    store.set_watch_platform("x", False)
+    store.set_group("watch", {"enabled": "1", "interval_minutes": "30"})
+    store.clear_group("watch")
+    assert store.watch_off() == {"x", "tiktok"}
+    store.set_watch_platform("x", True)
+    assert store.watch_off() == {"tiktok"}

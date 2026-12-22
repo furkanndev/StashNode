@@ -31,7 +31,7 @@ from app.watch.store import Feed, NewItem, Profile, WatchStore
 
 logger = logging.getLogger("stashnode.watch")
 
-FeedStatus = Literal["paused", "login_required", "error", "waiting", "ok"]
+FeedStatus = Literal["paused", "off", "login_required", "error", "waiting", "ok"]
 
 STARTUP_DELAY = timedelta(seconds=120)
 MANUAL_CHECK_GAP = timedelta(minutes=2)
@@ -70,6 +70,7 @@ class WatchService:
         fetcher: Fetcher,
         channels: list[Channel],
         *,
+        off: frozenset[str] = frozenset(),
         clock: Callable[[], datetime] = _utcnow,
         rand: random.Random | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
@@ -78,6 +79,7 @@ class WatchService:
         self.store = store
         self.fetcher = fetcher
         self.channels = channels
+        self.off = off  # platforms switched off
         self._clock = clock
         self._rand = rand or random.Random()
         self._sleep = sleep
@@ -96,6 +98,9 @@ class WatchService:
     def channel_names(self) -> list[str]:
         return [channel.name for channel in self.channels]
 
+    def platform_on(self, platform: Platform) -> bool:
+        return platform not in self.off
+
     def cookie_file(self, platform: Platform) -> Path | None:
         return find_cookie_file(platform, self.settings.watch_cookies_dir)
 
@@ -105,6 +110,8 @@ class WatchService:
     def feed_status(self, feed: Feed, paused: bool) -> FeedStatus:
         if paused:
             return "paused"
+        if not self.platform_on(feed.platform):
+            return "off"
         if feed.needs_login:
             return "login_required"
         if feed.failures > 0:
@@ -155,7 +162,7 @@ class WatchService:
             except Exception:
                 logger.exception("Profile watch round failed")
             timeout = MAX_IDLE_SECONDS
-            next_due = self.store.next_due_at()
+            next_due = self.store.next_due_at(self.off)
             if next_due is not None:
                 wait = (datetime.fromisoformat(next_due) - self._clock()).total_seconds()
                 timeout = min(MAX_IDLE_SECONDS, max(1.0, wait))
@@ -182,6 +189,15 @@ class WatchService:
         self._wake.set()
         return True
 
+    def set_platform(self, platform: Platform, enabled: bool) -> None:
+        """Switch a platform's checks and notifications on or off; its profiles stay listed."""
+        if enabled:
+            self.off -= {platform}
+        else:
+            self.off |= {platform}
+            self.store.drop_pending(platform)
+        self._wake.set()
+
     def cookie_changed(self, platform: Platform) -> None:
         """A new watch cookie arrived: feeds waiting for a login are checked now."""
         self.store.recheck_login(platform, _iso(self._clock()))
@@ -193,7 +209,7 @@ class WatchService:
     # One round
 
     async def run_due_once(self) -> None:
-        due = self.store.due_feeds(_iso(self._clock()))
+        due = self.store.due_feeds(_iso(self._clock()), self.off)
         for index, feed in enumerate(due):
             if index:
                 await self._sleep(self._rand.uniform(*GAP_SECONDS))
@@ -201,7 +217,7 @@ class WatchService:
                     break
             current = self.store.get_feed(feed.id)
             profile = self.store.get_profile(feed.profile_id)
-            if current is None or profile is None or profile.paused:
+            if current is None or profile is None or profile.paused or not self.platform_on(current.platform):
                 continue
             try:
                 await self.check_feed(current)
@@ -314,6 +330,8 @@ class WatchService:
         return False
 
     async def _failed(self, feed: Feed, profile: Profile, exc: FeedFetchError, now: datetime) -> None:
+        if not self.platform_on(feed.platform):
+            return  # switched off while this check ran
         failures = feed.failures + 1
         reason = str(exc)
         alert: Notification | None = None
@@ -341,6 +359,8 @@ class WatchService:
             await self._send(alert)
 
     async def _succeeded(self, feed: Feed, profile: Profile, entries: list[FeedEntry], now: datetime) -> None:
+        if not self.platform_on(feed.platform):
+            return  # switched off while this check ran
         result = classify(
             entries,
             self.store.known_keys(profile.id, feed.kind),

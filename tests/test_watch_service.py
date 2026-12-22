@@ -514,3 +514,55 @@ def test_cookie_changed_makes_waiting_feeds_due(env) -> None:
     env.svc.cookie_changed("instagram")
     assert [f.kind for f in env.store.due_feeds(START.isoformat(timespec="seconds"))] == ["stories"]
     assert env.svc._wake.is_set() and p.username == "ayse"
+
+
+# Platform switches
+
+
+def _posts_feed(env, profile):
+    return [f for f in env.store.feeds_of(profile.id) if f.kind == "posts"][0]
+
+
+def test_switched_off_platform_is_not_checked(env) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    env.svc.set_platform("tiktok", False)
+    run(env.svc.run_due_once())
+    assert env.fetcher.calls == []
+    assert env.svc.feed_status(_posts_feed(env, p), paused=False) == "off"
+    assert env.svc.feed_status(_posts_feed(env, p), paused=True) == "paused"
+    env.svc.set_platform("tiktok", True)
+    assert env.svc._wake.is_set()
+    run(env.svc.run_due_once())
+    assert ("tiktok", "zeynep", "posts", False) in env.fetcher.calls
+
+
+@pytest.mark.parametrize("error", [None, FeedFetchError("boom", auth=False)])
+def test_switching_off_during_a_check_discards_it(env, error) -> None:
+    p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+    before = _posts_feed(env, p)
+
+    def switch_off_then_answer():
+        env.svc.set_platform("tiktok", False)
+        return error or [entry("posts:9", hours_after_start=2)]
+
+    env.fetcher.set("tiktok", "zeynep", "posts", switch_off_then_answer)
+    later(env)
+    run(env.svc.run_due_once())
+    assert env.channel.sent == [] and env.store.known_keys(p.id, "posts") == set()
+    assert _posts_feed(env, p) == before
+
+
+def test_switching_off_drops_what_was_waiting_to_be_sent(env) -> None:
+    env.svc.add_profile("https://www.tiktok.com/@zeynep")
+    run(env.svc.run_due_once())
+    env.channel.fail = True
+    env.fetcher.set("tiktok", "zeynep", "posts", [entry("posts:9", hours_after_start=2)])
+    later(env)
+    run(env.svc.run_due_once())
+    assert len(env.store.pending_items()) == 1
+    env.channel.fail = False
+    env.svc.set_platform("tiktok", False)
+    env.svc.set_platform("tiktok", True)
+    run(env.svc.deliver_pending())
+    assert env.channel.sent == []

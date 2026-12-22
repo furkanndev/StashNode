@@ -215,6 +215,7 @@ def create_app(
             watch_store,
             watch_fetcher or make_fetcher(active_settings.gallery_dl_cache_path),
             build_channels(watch_settings) if watch_channels is None else watch_channels,
+            off=settings_store.watch_off(),
         )
         application.state.watch = watch
 

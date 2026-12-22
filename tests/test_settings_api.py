@@ -270,3 +270,9 @@ def test_home_page_has_settings_tab(client: TestClient) -> None:
         assert f'data-clear="{group}"' in html
     for box in ("ntfytoken", "tgtoken"):  # or a password manager fills the settings password in
         assert f'id="{box}" type="password" autocomplete="new-password"' in html
+
+
+def test_saving_the_interval_keeps_the_platform_switches(client: TestClient) -> None:
+    client.put("/watch/platforms/x", json={"enabled": False})
+    assert client.put("/settings/watch", json={"enabled": False, "interval_minutes": 30}).status_code == 200
+    assert client.get("/watch").json()["platforms"]["x"] is False

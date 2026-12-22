@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from app.watch.detect import SUMMARY_THRESHOLD
 from app.watch.notify import item_notification, summary_notification
 from app.watch.profiles import ProfileURLError, profile_url
-from app.watch.service import WatchService
+from app.watch.service import WATCHED_PLATFORMS, WatchService
 from app.watch.store import DuplicateProfileError, Profile
 
 
@@ -20,6 +20,10 @@ FEED_LIMIT = 50
 
 class AddProfileRequest(BaseModel):
     url: str
+
+
+class PlatformRequest(BaseModel):
+    enabled: bool
 
 
 def _service(request: Request) -> WatchService:
@@ -59,19 +63,33 @@ def profile_out(watch: WatchService, profile: Profile) -> dict[str, Any]:
     }
 
 
+def watch_out(watch: WatchService) -> dict[str, Any]:
+    return {
+        "enabled": watch.enabled,
+        "interval_minutes": watch.settings.watch_interval_minutes,
+        "channels": watch.channel_names,
+        "cookies": watch.cookie_status(),
+        "platforms": {platform: watch.platform_on(platform) for platform in WATCHED_PLATFORMS},
+        "profiles": [profile_out(watch, p) for p in watch.store.list_profiles()],
+    }
+
+
 def build_router(require_api_key: Callable[..., None]) -> APIRouter:
     router = APIRouter(prefix="/watch", dependencies=[Depends(require_api_key)], tags=["watch"])
 
     @router.get("")
     async def watch_state(request: Request) -> dict[str, Any]:
+        return watch_out(_service(request))
+
+    @router.put("/platforms/{platform}")
+    async def switch_platform(request: Request, platform: str, body: PlatformRequest) -> dict[str, Any]:
+        """The extension's switches. They hold for everyone using this server, phones included."""
+        if platform not in WATCHED_PLATFORMS:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bilinmeyen platform.")
         watch = _service(request)
-        return {
-            "enabled": watch.enabled,
-            "interval_minutes": watch.settings.watch_interval_minutes,
-            "channels": watch.channel_names,
-            "cookies": watch.cookie_status(),
-            "profiles": [profile_out(watch, p) for p in watch.store.list_profiles()],
-        }
+        request.app.state.settings_store.set_watch_platform(platform, body.enabled)
+        watch.set_platform(platform, body.enabled)
+        return watch_out(watch)
 
     @router.get("/notifications")
     async def notifications(request: Request, after: int | None = Query(None, ge=0)) -> dict[str, Any]:
@@ -149,6 +167,8 @@ def build_router(require_api_key: Callable[..., None]) -> APIRouter:
         if profile is None:
             raise _not_found()
         if action == "check":
+            if not watch.platform_on(profile.platform):
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Bu platformun takibi kapalı.")
             if not watch.request_check(profile_id):
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,

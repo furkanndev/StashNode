@@ -24,6 +24,7 @@ SESSION_SECONDS = 12 * 3600
 MAX_WRONG_LOGINS = 5
 LOCK_SECONDS = 60
 PASSWORD_KEY = "password.hash"
+WATCH_OFF_KEY = "watch_platforms.off"  # not in GROUPS: saving the watch group rewrites all of it
 
 # group -> field -> attribute of Settings
 GROUPS: dict[str, dict[str, str]] = {
@@ -71,6 +72,15 @@ class SettingsStore:
             self._conn.execute("DELETE FROM app_settings WHERE key = ?", (key,))
             if value is not None:
                 self._conn.execute("INSERT INTO app_settings (key, value) VALUES (?, ?)", (key, value))
+
+    def watch_off(self) -> frozenset[str]:
+        """Platforms whose profile watch is switched off."""
+        return frozenset(filter(None, (self.get(WATCH_OFF_KEY) or "").split(",")))
+
+    def set_watch_platform(self, platform: str, enabled: bool) -> None:
+        with self._lock:
+            off = self.watch_off() - {platform} if enabled else self.watch_off() | {platform}
+            self.set(WATCH_OFF_KEY, ",".join(sorted(off)) or None)
 
     def group(self, group: str) -> dict[str, str] | None:
         """The saved fields of a group, or None when it was never saved here."""

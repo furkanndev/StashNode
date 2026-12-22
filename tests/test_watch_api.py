@@ -210,3 +210,26 @@ def test_notifications_cursor_ahead_of_server_starts_again(tmp_path: Path) -> No
         _add_items(client, "https://www.tiktok.com/@zeynep", "posts", 2)
         top = client.app.state.watch.store.max_item_id()
         assert client.get("/watch/notifications?after=999").json() == {"last_id": top, "notifications": []}
+
+
+def test_platform_switch_is_kept_after_restart(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        pid = client.post("/watch/profiles", json={"url": "https://x.com/m"}).json()["id"]
+        assert set(client.get("/watch").json()["platforms"].values()) == {True}
+        state = client.put("/watch/platforms/x", json={"enabled": False}).json()
+        assert state["platforms"]["x"] is False and state["platforms"]["instagram"] is True
+        assert state["profiles"][0]["feeds"][0]["status"] == "off"
+        refused = client.post(f"/watch/profiles/{pid}/check")
+        assert refused.status_code == 409 and refused.json()["detail"] == "Bu platformun takibi kapalı."
+        assert client.put("/watch/platforms/facebook", json={"enabled": False}).status_code == 404
+        assert client.put("/watch/platforms/x", json={}).status_code == 422
+    with _client(tmp_path) as client:
+        assert client.get("/watch").json()["platforms"]["x"] is False
+        assert client.put("/watch/platforms/x", json={"enabled": True}).json()["platforms"]["x"] is True
+        assert client.post(f"/watch/profiles/{pid}/check").status_code == 200
+
+
+def test_platform_switch_requires_api_key(tmp_path: Path) -> None:
+    with _client(tmp_path, api_key="secret") as client:
+        assert client.put("/watch/platforms/x", json={"enabled": False}).status_code == 401
+        assert client.get("/watch", headers={"X-API-Key": "secret"}).json()["platforms"]["x"] is True

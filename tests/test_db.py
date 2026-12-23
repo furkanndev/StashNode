@@ -57,7 +57,7 @@ def test_dynamic_story_dedup_only_while_active(tmp_path: Path) -> None:
     repo = JobRepository(tmp_path / "data" / "stashnode.db")
 
     try:
-        story_url = "https://www.instagram.com/stories/nasa/"
+        story_url = "https://www.instagram.com/stories/ornek/"
         outcome1, job1 = repo.create_or_reuse_job(
             raw_url=story_url,
             canonical_url=story_url,
@@ -79,9 +79,9 @@ def test_dynamic_story_dedup_only_while_active(tmp_path: Path) -> None:
         assert job2.id == job1.id
 
         # Once completed, sharing the dynamic story URL again allows fetching newer stories.
-        rel_story = "instagram/stories/2026-12-02_nasa_555.mp4"
+        rel_story = "instagram/stories/2026-12-02_ornek_555.mp4"
         (downloads_dir / rel_story).write_bytes(b"story")
-        repo.mark_completed(job1.id, file_paths=[rel_story], author="nasa")
+        repo.mark_completed(job1.id, file_paths=[rel_story], author="ornek")
 
         outcome3, job3 = repo.create_or_reuse_job(
             raw_url=story_url,

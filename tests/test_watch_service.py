@@ -545,7 +545,7 @@ def test_shorter_interval_pulls_checks_in(env) -> None:
 
 
 ALL_PROFILES = (
-    "https://x.com/nasa", "https://www.youtube.com/@nasa", "https://www.tiktok.com/@zeynep", "https://www.instagram.com/ayse/",
+    "https://x.com/ornek", "https://www.youtube.com/@ornek", "https://www.tiktok.com/@zeynep", "https://www.instagram.com/ayse/",
 )
 
 
@@ -571,15 +571,15 @@ def test_only_x_and_youtube_are_checked_at_the_fast_interval(env) -> None:
 
 
 def test_the_fast_interval_leaves_the_profile_photo_alone(env) -> None:
-    p = env.svc.add_profile("https://x.com/nasa")
+    p = env.svc.add_profile("https://x.com/ornek")
     run(env.svc.run_due_once())
     [avatar] = [f for f in env.store.feeds_of(p.id) if f.kind == "avatar"]
     assert datetime.fromisoformat(avatar.next_check_at) - START > timedelta(hours=10)
 
 
 def test_a_failing_fast_feed_still_backs_off(env) -> None:
-    env.svc.add_profile("https://x.com/nasa")
-    env.fetcher.set("x", "nasa", "posts", FeedFetchError("HTTP 500", auth=False))
+    env.svc.add_profile("https://x.com/ornek")
+    env.fetcher.set("x", "ornek", "posts", FeedFetchError("HTTP 500", auth=False))
     seen = []
     for _ in range(3):
         run(env.svc.run_due_once())

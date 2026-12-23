@@ -49,9 +49,9 @@ def test_feed_tables() -> None:
 
 def test_youtube_names_and_links() -> None:
     assert feeds_for("youtube") == ("posts", "avatar") and not feed_requires_cookie("youtube", "posts")
-    assert profile_url("youtube", "nasa") == "https://www.youtube.com/@nasa"
+    assert profile_url("youtube", "ornek") == "https://www.youtube.com/@ornek"
     assert profile_url("youtube", "ünlü") == "https://www.youtube.com/@%C3%BCnl%C3%BC"
     assert profile_url("youtube", "channel/UCLA_DiR1FfKNvjuUpBHmylQ").endswith("/channel/UCLA_DiR1FfKNvjuUpBHmylQ")
-    assert profile_url("youtube", "c/nasa") == "https://www.youtube.com/c/nasa"
-    assert [display_name("youtube", n) for n in ("nasa", "c/nasa", "user/nasa")] == ["@nasa", "nasa", "nasa"]
+    assert profile_url("youtube", "c/ornek") == "https://www.youtube.com/c/ornek"
+    assert [display_name("youtube", n) for n in ("ornek", "c/ornek", "user/ornek")] == ["@ornek", "ornek", "ornek"]
     assert display_name("x", "mehmet") == "@mehmet"

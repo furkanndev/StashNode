@@ -221,7 +221,7 @@ test("nothing more is asked for when the first download is refused", async () =>
 
 test("other sites do not follow the youtube settings", async () => {
   const { listeners, calls } = load({ storage: structuredClone(YOUTUBE) });
-  await listeners.menu({ menuItemId: "stashnode", pageUrl: "https://x.com/nasa/status/1" }, { id: 1 });
+  await listeners.menu({ menuItemId: "stashnode", pageUrl: "https://x.com/ornek/status/1" }, { id: 1 });
   assert.deepEqual(calls.wants, [null]);
 });
 

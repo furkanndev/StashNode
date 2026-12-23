@@ -212,7 +212,7 @@ def test_gallery_dl_mixed_carousel_and_stories(
                 (
                     img,
                     {
-                        "username": "nasa",
+                        "username": "ornek",
                         "media_id": 1001,
                         "post_shortcode": "C8mixed",
                         "description": "Mixed carousel",
@@ -224,7 +224,7 @@ def test_gallery_dl_mixed_carousel_and_stories(
                 (
                     vid,
                     {
-                        "username": "nasa",
+                        "username": "ornek",
                         "media_id": 1002,
                         "post_shortcode": "C8mixed",
                         "description": "Mixed carousel",
@@ -245,8 +245,8 @@ def test_gallery_dl_mixed_carousel_and_stories(
     result = dl.download("https://www.instagram.com/p/C8mixed/", "instagram", job_id=9, media_kind="post")
 
     assert len(result.relative_paths) == 2
-    assert result.relative_paths[0] == "instagram/2026-12-02_nasa_1001.jpg"
-    assert result.relative_paths[1].endswith("_nasa_1002.mp4")
+    assert result.relative_paths[0] == "instagram/2026-12-02_ornek_1001.jpg"
+    assert result.relative_paths[1].endswith("_ornek_1002.mp4")
     assert not result.relative_paths[1].startswith("instagram/0001-")
     for rel in result.relative_paths:
         assert (settings.downloads_dir / rel).is_file()
@@ -264,7 +264,7 @@ def test_gallery_dl_mixed_carousel_and_stories(
                 (
                     s_img,
                     {
-                        "username": "nasa",
+                        "username": "ornek",
                         "media_id": 9001,
                         "date": datetime(2026, 12, 2, 11, 0),
                     },
@@ -273,8 +273,8 @@ def test_gallery_dl_mixed_carousel_and_stories(
             return 0
 
     monkeypatch.setattr("app.downloader._StashDownloadJob", FakeStoryJob)
-    story_res = dl.download("https://www.instagram.com/stories/nasa/", "instagram", job_id=10, media_kind="story")
-    assert story_res.relative_paths == ["instagram/stories/2026-12-02_nasa_9001.jpg"]
+    story_res = dl.download("https://www.instagram.com/stories/ornek/", "instagram", job_id=10, media_kind="story")
+    assert story_res.relative_paths == ["instagram/stories/2026-12-02_ornek_9001.jpg"]
     assert (settings.downloads_dir / story_res.relative_paths[0]).is_file()
 
 
@@ -304,7 +304,7 @@ def test_x_multi_photo_and_ytdlp_fallback(
             p1.write_bytes(b"p1")
             p2.write_bytes(b"p2")
             meta = {
-                "author": {"name": "NASA", "nick": "NASA HQ"},
+                "author": {"name": "ORNEK", "nick": "ORNEK HQ"},
                 "tweet_id": 1863524190,
                 "content": "Two Mars photos",
                 "date": datetime(2026, 12, 2, 12, 0),
@@ -317,12 +317,12 @@ def test_x_multi_photo_and_ytdlp_fallback(
     monkeypatch.setattr("app.downloader._StashDownloadJob", FakeTweetPhotosJob)
 
     dl = VideoDownloader(settings)
-    res = dl.download("https://x.com/NASA/status/1863524190", "x", job_id=11, media_kind="post")
-    assert res.author == "NASA"
+    res = dl.download("https://x.com/ORNEK/status/1863524190", "x", job_id=11, media_kind="post")
+    assert res.author == "ORNEK"
     assert res.title == "Two Mars photos"
     assert res.relative_paths == [
-        "x/2026-12-02_NASA_1863524190_1.jpg",
-        "x/2026-12-02_NASA_1863524190_2.jpg",
+        "x/2026-12-02_ORNEK_1863524190_1.jpg",
+        "x/2026-12-02_ORNEK_1863524190_2.jpg",
     ]
 
     # When gallery-dl fails on an X video tweet, yt-dlp fallback rescues it.
@@ -349,7 +349,7 @@ def test_x_multi_photo_and_ytdlp_fallback(
             vid.write_bytes(b"fallback-vid")
             return {
                 "id": "1863524190",
-                "uploader_id": "NASA",
+                "uploader_id": "ORNEK",
                 "upload_date": "20261202",
                 "requested_downloads": [{"filepath": str(vid)}],
             }
@@ -361,8 +361,8 @@ def test_x_multi_photo_and_ytdlp_fallback(
         lambda src, dst, transcode_if_needed: dst.write_bytes(src.read_bytes()),
     )
 
-    fb_res = dl.download("https://x.com/NASA/status/1863524190", "x", job_id=12, media_kind="post")
-    assert fb_res.relative_paths == ["x/2026-12-02_NASA_1863524190.mp4"]
+    fb_res = dl.download("https://x.com/ORNEK/status/1863524190", "x", job_id=12, media_kind="post")
+    assert fb_res.relative_paths == ["x/2026-12-02_ORNEK_1863524190.mp4"]
 
 
 def test_empty_story_skips_ytdlp_fallback_and_auth_errors_point_to_cookies(
@@ -395,7 +395,7 @@ def test_empty_story_skips_ytdlp_fallback_and_auth_errors_point_to_cookies(
 
     dl = VideoDownloader(settings)
     with pytest.raises(MediaDownloadError, match="Aktif hikaye bulunamadı"):
-        dl.download("https://www.instagram.com/stories/nasa/", "instagram", job_id=13, media_kind="story")
+        dl.download("https://www.instagram.com/stories/ornek/", "instagram", job_id=13, media_kind="story")
 
     class AuthFailStoryJob:
         def __init__(self, extr, collected):
@@ -406,7 +406,7 @@ def test_empty_story_skips_ytdlp_fallback_and_auth_errors_point_to_cookies(
 
     monkeypatch.setattr("app.downloader._StashDownloadJob", AuthFailStoryJob)
     with pytest.raises(MediaDownloadError, match="config/cookies/instagram.txt"):
-        dl.download("https://www.instagram.com/stories/nasa/", "instagram", job_id=14, media_kind="story")
+        dl.download("https://www.instagram.com/stories/ornek/", "instagram", job_id=14, media_kind="story")
 
 
 def test_logged_out_story_answer_points_to_cookies(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -689,7 +689,7 @@ def test_x_animated_gif_is_saved_as_gif_and_normal_video_stays_mp4(
             for media_id, media_type in ((1, "animated_gif"), (2, "video")):
                 path = gdl_dir / f"{media_id}.mp4"
                 path.write_bytes(b"mp4-bytes")
-                meta = {"author": {"name": "nasa"}, "media_id": media_id, "type": media_type}
+                meta = {"author": {"name": "ornek"}, "media_id": media_id, "type": media_type}
                 self.collected.append((path, {**meta, "date": datetime(2026, 12, 2)}))
             return 0
 
@@ -708,10 +708,10 @@ def test_x_animated_gif_is_saved_as_gif_and_normal_video_stays_mp4(
     monkeypatch.setattr("app.downloader._StashDownloadJob", FakeDownloadJob)
     monkeypatch.setattr(subprocess, "run", fake_run)
 
-    result = VideoDownloader(settings).download("https://x.com/nasa/status/99", "x", job_id=11, media_kind="post")
+    result = VideoDownloader(settings).download("https://x.com/ornek/status/99", "x", job_id=11, media_kind="post")
 
     gif_ext = "mp4" if gif_fails else "gif"
-    assert result.relative_paths == [f"x/2026-12-02_nasa_1.{gif_ext}", "x/2026-12-02_nasa_2.mp4"]
+    assert result.relative_paths == [f"x/2026-12-02_ornek_1.{gif_ext}", "x/2026-12-02_ornek_2.mp4"]
     for rel in result.relative_paths:
         assert (settings.downloads_dir / rel).is_file()
 

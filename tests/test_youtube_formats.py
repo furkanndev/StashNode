@@ -156,7 +156,7 @@ def test_bad_requests_are_refused(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     with TestClient(create_app(settings=settings, downloader=FakeDownloader(settings))) as client:  # type: ignore[arg-type]
         assert client.post("/download", json={"url": VIDEO, "format": "wav"}).status_code == 400
-        other = client.post("/download", json={"url": "https://x.com/nasa/status/1", "format": "mp3"})
+        other = client.post("/download", json={"url": "https://x.com/ornek/status/1", "format": "mp3"})
         assert other.status_code == 400 and "YouTube" in other.json()["detail"]
         assert client.get("/jobs").json() == []
 

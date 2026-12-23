@@ -119,7 +119,7 @@ def test_download_async_dedup_and_jobs_endpoints(tmp_path: Path) -> None:
         # Default fast async endpoint returns 202 immediately for new URLs.
         res3 = client.post(
             "/download",
-            json={"url": "https://twitter.com/nasa/status/123456?s=20"},
+            json={"url": "https://twitter.com/ornek/status/123456?s=20"},
         )
         assert res3.status_code == 202
         assert res3.json()["status"] == "queued"
@@ -127,7 +127,7 @@ def test_download_async_dedup_and_jobs_endpoints(tmp_path: Path) -> None:
         # Dynamic story URL can be re-submitted after completion to fetch new stories.
         res4 = client.post(
             "/download?wait=true",
-            json={"url": "https://www.instagram.com/stories/nasa/"},
+            json={"url": "https://www.instagram.com/stories/ornek/"},
         )
         assert res4.status_code == 200
         assert res4.json()["status"] == "completed"
@@ -135,7 +135,7 @@ def test_download_async_dedup_and_jobs_endpoints(tmp_path: Path) -> None:
 
         res5 = client.post(
             "/download",
-            json={"url": "https://www.instagram.com/stories/nasa/"},
+            json={"url": "https://www.instagram.com/stories/ornek/"},
         )
         assert res5.status_code == 202
         assert res5.json()["status"] == "queued"

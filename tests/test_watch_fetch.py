@@ -167,6 +167,6 @@ def test_x_asks_for_the_posts_list_that_visitors_may_read() -> None:
         def __getattr__(self, name):
             return lambda user: (name, user)
 
-    extr = gallery_dl.extractor.find(feed_source_url("x", "nasa", "posts"))
-    extr.api, extr.user = Api(), "nasa"
-    assert extr.tweets() == ("user_original_timeline", "nasa")
+    extr = gallery_dl.extractor.find(feed_source_url("x", "ornek", "posts"))
+    extr.api, extr.user = Api(), "ornek"
+    assert extr.tweets() == ("user_original_timeline", "ornek")

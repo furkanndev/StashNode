@@ -110,7 +110,7 @@ Kod değişikliği yok. Sonuç, Görev 4'teki Instagram bölümünün yapılıp 
 - `fetch_youtube(username: str, *, opener=…, channel_ids: dict[str, str]) -> list[FeedEntry]`. Kanal numarası ilk kontrolde bulunur ve bellekte tutulur; veritabanı değişmez.
 
 - [ ] **Step 1: Failing tests**
-  - `profile-links.json` geçerli: `https://www.youtube.com/@NASA/videos` → `nasa`; `https://m.youtube.com/@%C3%BCnl%C3%BC` → `ünlü`; `/channel/UCLA_DiR1FfKNvjuUpBHmylQ` → `channel/UCLA_DiR1FfKNvjuUpBHmylQ`; `/c/Nasa` → `c/nasa`; `/user/Nasa` → `user/nasa`. Geçersiz: `/watch?v=blvm-NcYuoA`, `/shorts/blvm-NcYuoA`, `/playlist?list=a`, `/feed/subscriptions`, `/`. `https://youtube.com/@a` geçersizlerden geçerlilere taşınır.
+  - `profile-links.json` geçerli: `https://www.youtube.com/@ORNEK/videos` → `ornek`; `https://m.youtube.com/@%C3%BCnl%C3%BC` → `ünlü`; `/channel/UCLA_DiR1FfKNvjuUpBHmylQ` → `channel/UCLA_DiR1FfKNvjuUpBHmylQ`; `/c/Ornek` → `c/ornek`; `/user/Ornek` → `user/ornek`. Geçersiz: `/watch?v=blvm-NcYuoA`, `/shorts/blvm-NcYuoA`, `/playlist?list=a`, `/feed/subscriptions`, `/`. `https://youtube.com/@a` geçersizlerden geçerlilere taşınır.
   - Akış örneği → anahtar `posts:<videoId>`, link, başlık, küçük resim, UTC tarih.
   - Kanal sayfası iki kontrolde bir kez istenir; `/channel/UC…` için hiç istenmez.
   - 404, bozuk XML ve kanal numarasız sayfa → `FeedFetchError(auth=False)`.

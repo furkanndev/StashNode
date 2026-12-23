@@ -45,7 +45,7 @@ def http(code: int) -> urllib.error.HTTPError:
 
 
 def test_feed_entries() -> None:
-    first, second = fetch_youtube("nasa", opener=Web(), channel_ids={})
+    first, second = fetch_youtube("ornek", opener=Web(), channel_ids={})
     assert (first.key, first.kind, first.caption) == ("posts:blvm-NcYuoA", "posts", "Ay yürüyüşü")
     assert first.url == "https://www.youtube.com/watch?v=blvm-NcYuoA"
     assert first.thumbnail == "https://i3.ytimg.com/vi/blvm-NcYuoA/hqdefault.jpg"
@@ -68,7 +68,7 @@ def test_channel_link_needs_no_page() -> None:
 
 def test_page_without_canonical_link() -> None:
     web = Web(page=f'{{"externalId":"{CHANNEL}"}}'.encode())
-    assert len(fetch_youtube("nasa", opener=web, channel_ids={})) == 2
+    assert len(fetch_youtube("ornek", opener=web, channel_ids={})) == 2
 
 
 @pytest.mark.parametrize("answers", [
@@ -77,20 +77,20 @@ def test_page_without_canonical_link() -> None:
 ])
 def test_failures_are_feed_errors(answers) -> None:
     with pytest.raises(FeedFetchError) as caught:
-        fetch_youtube("nasa", opener=Web(**answers), channel_ids={})
+        fetch_youtube("ornek", opener=Web(**answers), channel_ids={})
     assert caught.value.auth is False and str(caught.value)
 
 
 def test_channel_is_looked_up_again_after_its_feed_failed() -> None:
     ids = {}
     with pytest.raises(FeedFetchError):
-        fetch_youtube("nasa", opener=Web(feed=http(404)), channel_ids=ids)
+        fetch_youtube("ornek", opener=Web(feed=http(404)), channel_ids=ids)
     web = Web()
-    fetch_youtube("nasa", opener=web, channel_ids=ids)
+    fetch_youtube("ornek", opener=web, channel_ids=ids)
     assert len(web.urls) == 2
 
 
 def test_fetcher_sends_youtube_to_the_feed(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr("app.watch.youtube._open", Web())
-    entries = make_fetcher(tmp_path / "cache.sqlite3")("youtube", "nasa", "posts", None)
+    entries = make_fetcher(tmp_path / "cache.sqlite3")("youtube", "ornek", "posts", None)
     assert [e.key for e in entries] == ["posts:blvm-NcYuoA", "posts:AAAAAAAAAAA"]

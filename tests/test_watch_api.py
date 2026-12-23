@@ -238,14 +238,14 @@ def test_platform_switch_requires_api_key(tmp_path: Path) -> None:
 
 def test_youtube_channel_is_named_without_its_link_form(tmp_path: Path) -> None:
     with _client(tmp_path) as client:
-        out = client.post("/watch/profiles", json={"url": "https://www.youtube.com/c/Nasa/videos"}).json()
-        assert (out["platform"], out["username"], out["display_name"]) == ("youtube", "c/nasa", "nasa")
+        out = client.post("/watch/profiles", json={"url": "https://www.youtube.com/c/Ornek/videos"}).json()
+        assert (out["platform"], out["username"], out["display_name"]) == ("youtube", "c/ornek", "ornek")
         assert client.get("/watch").json()["platforms"]["youtube"] is True
         client.app.state.watch.store.add_items(
             out["id"], [NewItem("posts:1", "posts", "https://e/1", "Video", None, None)], "logged", "2026-12-22T10:00:00+00:00"
         )
         [note] = client.get("/watch/notifications?after=0").json()["notifications"]
-        assert (note["title"], note["body"]) == ("nasa · YouTube", "Video")
+        assert (note["title"], note["body"]) == ("ornek · YouTube", "Video")
 
 
 def test_no_desktop_notifications_for_a_switched_off_platform(tmp_path: Path) -> None:
@@ -261,6 +261,6 @@ def test_no_desktop_notifications_for_a_switched_off_platform(tmp_path: Path) ->
 def test_adding_an_account_twice_does_not_lock_the_database(tmp_path: Path) -> None:
     with _client(tmp_path) as client:
         for expected in (201, 409):
-            assert client.post("/watch/profiles", json={"url": "https://x.com/nasa"}).status_code == expected
+            assert client.post("/watch/profiles", json={"url": "https://x.com/ornek"}).status_code == expected
         assert not client.app.state.watch.store._conn.in_transaction  # others would wait 30 s, then fail
         assert client.put("/watch/platforms/x", json={"enabled": False}).status_code == 200

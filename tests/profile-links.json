@@ -10,13 +10,13 @@
     ["  https://www.tiktok.com/@zeynep?lang=tr ", "tiktok", "zeynep"],
     ["https://www.tiktok.com/@zeynep/", "tiktok", "zeynep"],
     ["https://youtube.com/@a", "youtube", "a"],
-    ["https://www.youtube.com/@NASA/videos", "youtube", "nasa"],
+    ["https://www.youtube.com/@ORNEK/videos", "youtube", "ornek"],
     ["https://m.youtube.com/@%C3%BCnl%C3%BC", "youtube", "ünlü"],
     ["https://www.youtube.com/@ünlü", "youtube", "ünlü"],
     ["https://www.youtube.com/channel/UCLA_DiR1FfKNvjuUpBHmylQ", "youtube", "channel/UCLA_DiR1FfKNvjuUpBHmylQ"],
     ["https://www.youtube.com/channel/UCLA_DiR1FfKNvjuUpBHmylQ/videos", "youtube", "channel/UCLA_DiR1FfKNvjuUpBHmylQ"],
-    ["https://www.youtube.com/c/Nasa", "youtube", "c/nasa"],
-    ["https://www.youtube.com/user/Nasa", "youtube", "user/nasa"]
+    ["https://www.youtube.com/c/Ornek", "youtube", "c/ornek"],
+    ["https://www.youtube.com/user/Ornek", "youtube", "user/ornek"]
   ],
   "invalid": [
     "https://www.instagram.com/p/C8abc/",

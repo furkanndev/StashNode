@@ -1,12 +1,11 @@
 // Background: the only part of the extension that talks to the server. A service worker in
 // Chromium; Firefox runs the files listed in the manifest as a page instead.
 if (typeof importScripts === "function") {
-  importScripts("lib/api.js", "lib/tracker.js", "lib/youtube-options.js", "lib/profile-link.js", "lib/watch-notify.js");
+  importScripts("lib/api.js", "lib/tracker.js", "lib/youtube-options.js", "lib/watch-notify.js");
 }
 
 const ALARM = "stashnode-poll";
 const WATCH_ALARM = "stashnode-watch";
-const WATCH_CACHE_MS = 30000;
 const WATCH_LINKS_KEPT = 50;
 // One thing of a YouTube video, whatever the settings save.
 const YOUTUBE_MENU = { mp3: "menuMp3", subtitles: "menuSubtitles", thumbnail: "menuCover" };
@@ -120,80 +119,15 @@ async function submit(url, tabId, wants) {
 
 // Profile watch. Only the StashNode server is asked: never Instagram, X or TikTok themselves,
 // whose sessions in this browser must not be used by anything automatic.
-let watchCache = null; // { server, at, body } of GET /watch
 let watchCounter = 0;
-const HIDDEN = { visible: false, watched: false, note: null };
 
-async function watchFetch(settings, path, init = {}) {
+async function watchFetch(settings, path) {
   const response = await fetch(`${settings.serverUrl}${path}`, {
-    ...init,
-    headers: { ...StashApi.authHeaders(settings.apiKey), ...(init.headers || {}) },
+    headers: StashApi.authHeaders(settings.apiKey),
     signal: AbortSignal.timeout(15000),
   });
-  const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(typeof body?.detail === "string" ? body.detail : `HTTP ${response.status}`);
-  return body;
-}
-
-async function watchList(settings, fresh) {
-  const cached = watchCache && watchCache.server === settings.serverUrl && Date.now() - watchCache.at < WATCH_CACHE_MS;
-  if (!fresh && cached) return watchCache.body;
-  const body = await watchFetch(settings, "/watch");
-  watchCache = { server: settings.serverUrl, at: Date.now(), body };
-  return body;
-}
-
-function watchMatch(body, profile) {
-  const match = (body.profiles || []).find((item) => StashProfileLink.sameProfile(profile, item));
-  const cookies = body.cookies || {};
-  const note = profile.platform === "instagram" && cookies.instagram === false ? "noteStories" : null;
-  // A server from before the switches names none; it could not watch YouTube.
-  const on = body.platforms ? body.platforms[profile.platform] === true : profile.platform !== "youtube";
-  if (!on) return { status: HIDDEN, id: null };
-  return { status: { visible: true, watched: Boolean(match), note }, id: match?.id ?? null };
-}
-
-async function watchContext(url) {
-  const profile = StashProfileLink.profileFromUrl(url);
-  const { settings } = await chrome.storage.local.get("settings");
-  return profile && settings?.serverUrl ? { profile, settings } : null;
-}
-
-async function watchStatus(url, fresh = false) {
-  const context = await watchContext(url);
-  if (!context) return HIDDEN;
-  try {
-    return watchMatch(await watchList(context.settings, fresh), context.profile).status;
-  } catch {
-    return HIDDEN;
-  }
-}
-
-// `expected` is what the button showed. When the server already says otherwise (changed in the
-// popup or another tab), nothing is changed: the click meant the opposite of what it would do.
-async function watchToggle(url, expected) {
-  const context = await watchContext(url);
-  if (!context) return HIDDEN;
-  try {
-    const { status, id } = watchMatch(await watchList(context.settings, true), context.profile);
-    if (!status.visible) return status; // switched off meanwhile
-    if (typeof expected === "boolean" && status.watched !== expected) return status;
-    if (id != null) {
-      await watchFetch(context.settings, `/watch/profiles/${id}`, { method: "DELETE" });
-    } else {
-      await watchFetch(context.settings, "/watch/profiles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
-      });
-    }
-    watchCache = null;
-    await chrome.storage.local.set({ watchChanged: Date.now() }); // other tabs redraw
-    return await watchStatus(url, true);
-  } catch (error) {
-    notify(`${t("errWatch")}\n${error.message}`);
-    return { error: error.message };
-  }
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
 }
 
 async function pollWatch() {
@@ -229,10 +163,6 @@ async function pollWatch() {
 let watchPolling = null;
 const pollWatchOnce = () => (watchPolling ??= pollWatch().finally(() => (watchPolling = null)));
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && (changes.watchChanged || changes.settings)) watchCache = null;
-});
-
 // Creating an alarm again restarts its period: only make it when it is missing.
 async function ensureWatchAlarm() {
   if (!(await chrome.alarms.get(WATCH_ALARM))) {
@@ -247,15 +177,7 @@ chrome.notifications.onClicked.addListener(async (id) => {
   chrome.notifications.clear(id);
 });
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === "watch-status") {
-    watchStatus(message.url).then(sendResponse);
-    return true;
-  }
-  if (message?.type === "watch-toggle") {
-    watchToggle(message.url, message.watched).then(sendResponse);
-    return true;
-  }
+chrome.runtime.onMessage.addListener((message, sender) => {
   if (message?.type === "download") submitAsSet(message.url, sender.tab?.id, message.want);
   // Files the page found itself (Instagram stories): saved here, the server is not involved.
   if (message?.type === "save") {

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "StashNode",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "__MSG_description__",
   "default_locale": "tr",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
@@ -10,7 +10,7 @@
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background.js",
-    "scripts": ["lib/api.js", "lib/tracker.js", "lib/youtube-options.js", "lib/profile-link.js", "lib/watch-notify.js", "background.js"]
+    "scripts": ["lib/api.js", "lib/tracker.js", "lib/youtube-options.js", "lib/watch-notify.js", "background.js"]
   },
   "browser_specific_settings": {
     "gecko": {
@@ -29,23 +29,23 @@
     },
     {
       "matches": ["https://www.instagram.com/*"],
-      "js": ["lib/sites.js", "lib/instagram-link.js", "lib/instagram-story.js", "content/button.js", "content/instagram.js", "lib/profile-link.js", "content/watch-button.js"],
-      "css": ["content/button.css", "content/watch-button.css"]
+      "js": ["lib/sites.js", "lib/instagram-link.js", "lib/instagram-story.js", "content/button.js", "content/instagram.js"],
+      "css": ["content/button.css"]
     },
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["lib/sites.js", "lib/api.js", "lib/youtube-options.js", "lib/youtube-link.js", "content/button.js", "content/youtube.js", "lib/profile-link.js", "content/watch-button.js"],
-      "css": ["content/button.css", "content/watch-button.css"]
+      "js": ["lib/sites.js", "lib/api.js", "lib/youtube-options.js", "lib/youtube-link.js", "content/button.js", "content/youtube.js"],
+      "css": ["content/button.css"]
     },
     {
       "matches": ["https://x.com/*"],
-      "js": ["lib/sites.js", "lib/x-link.js", "lib/covered.js", "content/button.js", "content/x.js", "lib/profile-link.js", "content/watch-button.js"],
-      "css": ["content/button.css", "content/watch-button.css"]
+      "js": ["lib/sites.js", "lib/x-link.js", "lib/covered.js", "content/button.js", "content/x.js"],
+      "css": ["content/button.css"]
     },
     {
       "matches": ["https://www.tiktok.com/*"],
-      "js": ["lib/sites.js", "lib/tiktok-link.js", "lib/covered.js", "content/button.js", "content/tiktok.js", "lib/profile-link.js", "content/watch-button.js"],
-      "css": ["content/button.css", "content/watch-button.css"]
+      "js": ["lib/sites.js", "lib/tiktok-link.js", "lib/covered.js", "content/button.js", "content/tiktok.js"],
+      "css": ["content/button.css"]
     },
     {
       "matches": ["https://www.facebook.com/*"],

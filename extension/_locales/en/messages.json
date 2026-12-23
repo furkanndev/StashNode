@@ -94,23 +94,11 @@
       }
     }
   },
-  "noteStories": {
-    "message": "Stories, and usually posts, need a login on the server"
-  },
-  "errWatch": {
-    "message": "Could not change watching."
-  },
   "watchFollow": {
     "message": "Watch"
   },
   "watchFollowing": {
     "message": "Watching ✓"
-  },
-  "watchBusy": {
-    "message": "…"
-  },
-  "watchError": {
-    "message": "Error"
   },
   "watchCheck": {
     "message": "Check now"
@@ -128,7 +116,7 @@
     "message": "Stop watching this account?"
   },
   "watchEmpty": {
-    "message": "No accounts are watched yet. Paste a profile link above, or press 'Watch' on a profile page."
+    "message": "No accounts are watched yet. Paste a profile link above, or click the StashNode icon in the browser while on the account's profile page."
   },
   "watchSetup": {
     "message": "Enter the address of your StashNode server first."

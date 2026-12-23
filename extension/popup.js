@@ -5,4 +5,8 @@ document.getElementById("options").addEventListener("click", (event) => {
   event.preventDefault();
   chrome.runtime.openOptionsPage();
 });
-StashPanel.startPanel(document.getElementById("panel"));
+// Opening the popup lets it see the address of the tab it was opened on (activeTab), no other.
+chrome.tabs
+  .query({ active: true, currentWindow: true })
+  .catch(() => [])
+  .then(([tab]) => StashPanel.startPanel(document.getElementById("panel"), {}, tab?.url));

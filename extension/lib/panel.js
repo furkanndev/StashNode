@@ -20,6 +20,21 @@
     };
   }
 
+  // The account whose profile page is open, for the popup; null when there is none to watch.
+  // `response` is the server's answer to GET /watch.
+  function pageAccount(pageUrl, response) {
+    const profile = StashProfileLink.profileFromUrl(pageUrl);
+    if (!profile || !response) return null;
+    const { platform, username } = profile;
+    // A server from before the switches names none; it could not watch YouTube.
+    if (!(response.platforms ? response.platforms[platform] === true : platform !== "youtube")) return null;
+    const { name } = WATCHED.find(({ id }) => id === platform);
+    return {
+      label: `${username.includes("/") ? username : `@${username}`} · ${name}`,
+      watched: (response.profiles || []).some((other) => StashProfileLink.sameProfile(profile, other)),
+    };
+  }
+
   // The switch has already moved when this runs; it moves back when the change did not go through.
   async function flipSwitch(toggle, send, say) {
     toggle.disabled = true;
@@ -86,7 +101,8 @@
   }
 
   // `more` adds a page's own elements below what every panel has: { watch: [element] }.
-  async function startPanel(root, more = {}) {
+  // `pageUrl` is the page the popup was opened on: its account can be added with one press.
+  async function startPanel(root, more = {}, pageUrl = null) {
     const t = (key) => chrome.i18n.getMessage(key);
     const { panelTab } = await chrome.storage.local.get("panelTab");
 
@@ -102,7 +118,7 @@
           body: JSON.stringify({ enabled }),
         });
       const said = root.querySelector('[data-watch="message"]');
-      // Everything that shows the watch list redraws on this, the page buttons included.
+      // Everything that shows the watch list redraws on this, the other pages included.
       if (await flipSwitch(toggle, send, (text) => (said.textContent = text))) {
         await chrome.storage.local.set({ watchChanged: Date.now() });
       }
@@ -111,7 +127,7 @@
     const link = el("input", { type: "text", inputmode: "url", autocomplete: "off", spellcheck: "false", placeholder: t("watchPaste"), "aria-label": t("watchPaste") });
     const added = el("p", { role: "status" });
     const adding = el("form", { class: "add", hidden: "" }, link, added);
-    const add = async () => {
+    const add = async (input, status) => {
       const send = (url) =>
         list.call("/watch/profiles", {
           method: "POST",
@@ -119,20 +135,40 @@
           body: JSON.stringify({ url }),
         });
       const say = (text, ok) => {
-        added.className = ok ? "ok" : "bad";
-        added.textContent = text;
+        status.className = ok ? "ok" : "bad";
+        status.textContent = text;
       };
-      if (await addLink(link, send, say, t)) await chrome.storage.local.set({ watchChanged: Date.now() });
+      const done = await addLink(input, send, say, t);
+      if (done) await chrome.storage.local.set({ watchChanged: Date.now() });
+      return done;
     };
     // A pasted link is added at once; a typed one with Enter.
     link.addEventListener("input", (event) => {
-      if (/^insertFrom(Paste|Drop)/.test(event.inputType || "")) add();
+      if (/^insertFrom(Paste|Drop)/.test(event.inputType || "")) add(link, added);
       else added.textContent = "";
     });
     adding.addEventListener("submit", (event) => {
       event.preventDefault();
-      add();
+      add(link, added);
     });
+
+    const pageName = el("span");
+    const pageAdd = el("button", { type: "button", class: "primary" });
+    const pageSaid = el("p", { role: "status" });
+    const page = el("div", { class: "page", hidden: "" }, el("div", {}, pageName, pageAdd), pageSaid);
+    pageAdd.addEventListener("click", async () => {
+      pageAdd.disabled = true;
+      if (await add({ value: pageUrl, readOnly: false }, pageSaid)) pageSaid.textContent = ""; // the button says it
+      list.load(); // draws the button again, also after a refusal
+    });
+    const drawPage = (response) => {
+      const account = pageAccount(pageUrl, response);
+      page.hidden = !account;
+      if (!account) return;
+      pageName.textContent = account.label;
+      pageAdd.textContent = t(account.watched ? "watchFollowing" : "watchFollow");
+      pageAdd.disabled = account.watched;
+    };
 
     const setup = el("button", { type: "button", class: "primary", "data-watch": "setup", hidden: "" }, t("optionsLink"));
     setup.addEventListener("click", () => chrome.runtime.openOptionsPage());
@@ -143,6 +179,7 @@
         el("p", { "data-watch": "setupText", class: "hint", hidden: "" }, t("watchSetup")),
         setup,
         el("p", { "data-watch": "error", class: "bad", role: "status", hidden: "" }),
+        page,
         switches,
         adding,
         el("p", { "data-watch": "message", class: "bad", role: "status" }),
@@ -200,10 +237,11 @@
       switches.hidden = !watch;
       adding.hidden = !settings?.serverUrl;
       if (watch) watching.draw(watch);
+      drawPage(response);
     });
   }
 
-  globalThis.StashPanel = { panelView, flipSwitch, addLink, startPanel };
+  globalThis.StashPanel = { panelView, pageAccount, flipSwitch, addLink, startPanel };
   if (typeof module !== "undefined") {
     globalThis.isSiteEnabled ??= require("./sites.js").isSiteEnabled;
     globalThis.StashProfileLink ??= require("./profile-link.js");

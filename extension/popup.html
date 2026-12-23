@@ -9,6 +9,7 @@
     body { width: 360px; margin: 0; padding: 12px 14px; box-sizing: border-box; background: #0d0d0d; color: #eee; font: 14px/1.45 system-ui, sans-serif; }
     /* The browser caps a popup at 600px: the list scrolls, the tabs stay in sight. */
     .watch-list { max-height: 150px; overflow-y: auto; }
+    .page:not([hidden]) ~ .watch-list { max-height: 110px; }
     footer { margin-top: 12px; padding-top: 10px; border-top: 1px solid #262626; }
     footer a { color: #d1a03e; text-decoration: none; }
   </style>

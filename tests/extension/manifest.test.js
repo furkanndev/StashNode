@@ -27,7 +27,7 @@ test("both languages define every message the code asks for", () => {
   const tr = Object.keys(json("_locales/tr/messages.json")).sort();
   assert.deepEqual(Object.keys(json("_locales/en/messages.json")).sort(), tr);
 
-  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js", "popup.js", "popup.html", "lib/watch-list.js", "lib/panel.js", "lib/notify-settings.js", "content/youtube.js", "lib/youtube-options.js"]
+  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "popup.js", "popup.html", "lib/watch-list.js", "lib/panel.js", "lib/notify-settings.js", "content/youtube.js", "lib/youtube-options.js"]
     .map(read)
     .join("\n");
   const used = [
@@ -64,8 +64,8 @@ test("the Instagram media watcher runs inside the page, from the start", () => {
   assert.equal(button.world, undefined); // the button needs the extension's own APIs
 });
 
-test("version is 0.15.0", () => {
-  assert.equal(json("manifest.json").version, "0.15.0");
+test("version is 0.16.0", () => {
+  assert.equal(json("manifest.json").version, "0.16.0");
 });
 
 test("the settings page has the desktop notification switch", () => {
@@ -106,13 +106,10 @@ test("the popup and the settings page show the same two tabs", () => {
   for (const role of ["setup", "setupText", "list", "empty", "error", "message"]) assert.match(panel, new RegExp(`"data-watch": "${role}"`), role);
 });
 
-test("every watched site has the watch button and what it needs", () => {
-  const { content_scripts: scripts } = json("manifest.json");
-  for (const host of ["www.instagram.com", "x.com", "www.tiktok.com", "www.youtube.com"]) {
-    const entry = scripts.find((s) => s.matches.includes(`https://${host}/*`) && s.js.includes("content/watch-button.js"));
-    assert.ok(entry, host);
-    assert.ok(entry.js.indexOf("lib/profile-link.js") < entry.js.indexOf("content/watch-button.js"), host);
-    assert.ok(entry.css.includes("content/watch-button.css"), host);
+// Accounts are watched from the popup: only the download button is put into the sites' pages.
+test("no watch button is added to pages", () => {
+  for (const { js, css = [] } of json("manifest.json").content_scripts) {
+    assert.deepEqual([...js, ...css].filter((file) => /watch|profile/.test(file)), []);
   }
 });
 

@@ -150,12 +150,12 @@
       if (view.kind !== "setup") timer = setTimeout(load, 30000);
     }
 
-    // Follows changes made elsewhere: the page button, the other list, or new server settings.
+    // Follows changes made elsewhere: the box above, the other list, or new server settings.
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === "local" && (changes.watchChanged || changes.settings)) load();
     });
     load();
-    return { call };
+    return { call, load };
   }
 
   globalThis.StashWatchList = { popupView, startWatchList };

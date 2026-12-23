@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { panelView, flipSwitch, addLink } = require("../../extension/lib/panel.js");
+const { panelView, pageAccount, flipSwitch, addLink } = require("../../extension/lib/panel.js");
 
 const settings = { serverUrl: "https://srv", apiKey: "" };
 const platforms = { instagram: true, x: false, tiktok: true, youtube: true };
@@ -96,4 +96,23 @@ test("a refused link stays in the box, with the reason", async () => {
     assert.deepEqual(input, { value: "https://x.com/nasa", readOnly: false });
     assert.deepEqual(said.at(-1), [text, false]);
   }
+});
+
+test("the open page's account can be watched, and says when it already is", () => {
+  const response = { platforms: { instagram: true, x: true, tiktok: true, youtube: true }, profiles: [{ id: 3, platform: "x", username: "nasa" }] };
+  assert.deepEqual(pageAccount("https://twitter.com/NASA", response), { label: "@nasa · X", watched: true });
+  assert.deepEqual(pageAccount("https://www.instagram.com/ayse/reels/", response), { label: "@ayse · Instagram", watched: false });
+  assert.equal(pageAccount("https://www.youtube.com/c/Nasa", response).label, "c/nasa · YouTube");
+});
+
+test("no account to offer off profiles, without an answer, or where watching is off", () => {
+  const response = { platforms, profiles: [] }; // X is off
+  for (const url of ["https://www.instagram.com/reel/C8abc/", "https://www.youtube.com/watch?v=blvm-NcYuoA", "https://example.com/nasa", "", null, undefined]) {
+    assert.equal(pageAccount(url, response), null, String(url));
+  }
+  assert.equal(pageAccount("https://www.tiktok.com/@z", null), null);
+  assert.equal(pageAccount("https://x.com/nasa", response), null);
+  // A server from before the switches: everything it could watch, which YouTube was not.
+  assert.equal(pageAccount("https://x.com/nasa", { profiles: [] }).watched, false);
+  assert.equal(pageAccount("https://www.youtube.com/@nasa", { profiles: [] }), null);
 });

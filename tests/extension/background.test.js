@@ -7,7 +7,6 @@ const vm = require("node:vm");
 const source = fs.readFileSync(path.join(__dirname, "../../extension/background.js"), "utf8");
 
 const StashApi = require("../../extension/lib/api.js");
-const StashProfileLink = require("../../extension/lib/profile-link.js");
 const StashYouTubeOptions = require("../../extension/lib/youtube-options.js");
 const StashWatchNotify = require("../../extension/lib/watch-notify.js");
 
@@ -59,7 +58,7 @@ function load({ refuse = false, URL = globalThis.URL, storage = {}, fetch = asyn
     },
   };
   vm.runInNewContext(source, {
-    chrome, StashTracker, StashApi, StashProfileLink, StashWatchNotify, StashYouTubeOptions,
+    chrome, StashTracker, StashApi, StashWatchNotify, StashYouTubeOptions,
     URL, setTimeout, clearTimeout, AbortSignal, fetch: recordingFetch,
   });
   return { listeners, calls, deps, chrome, storage };
@@ -68,14 +67,7 @@ function load({ refuse = false, URL = globalThis.URL, storage = {}, fetch = asyn
 const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
 const SETTINGS = { settings: { serverUrl: "https://srv", apiKey: "" } };
 const nowIso = () => new Date().toISOString();
-const watchBody = (profiles = [], cookies = { instagram: false, x: true, tiktok: false }) => ({ enabled: true, channels: [], cookies, profiles });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-const ask = (listeners, message) =>
-  new Promise((resolve) => {
-    // Cloned into this realm: objects made inside the vm context have other prototypes.
-    const keep = listeners.message(message, { tab: { id: 1 } }, (answer) => resolve(structuredClone(answer)));
-    assert.equal(keep, true, "keeps the channel open for the answer");
-  });
 
 test("the toolbar icon opens the watch list popup, not the settings", () => {
   const { listeners } = load();
@@ -154,77 +146,6 @@ test("no polling when desktop notifications are off", async () => {
   assert.deepEqual(calls.fetched, []);
 });
 
-test("watch-status matches a profile written differently", async () => {
-  const { listeners } = load({
-    storage: { ...SETTINGS },
-    fetch: async () => json(watchBody([{ id: 3, platform: "x", username: "mehmet" }])),
-  });
-  assert.deepEqual(await ask(listeners, { type: "watch-status", url: "https://twitter.com/Mehmet" }), { visible: true, watched: true, note: null });
-});
-
-test("watch-status is hidden off profiles, without a server, or when it does not answer", async () => {
-  const offline = load({ storage: { ...SETTINGS } });
-  const hidden = { visible: false, watched: false, note: null };
-  assert.deepEqual(await ask(offline.listeners, { type: "watch-status", url: "https://x.com/mehmet" }), hidden);
-  const noServer = load({ fetch: async () => json(watchBody()) });
-  assert.deepEqual(await ask(noServer.listeners, { type: "watch-status", url: "https://x.com/mehmet" }), hidden);
-  const online = load({ storage: { ...SETTINGS }, fetch: async () => json(watchBody()) });
-  assert.deepEqual(await ask(online.listeners, { type: "watch-status", url: "https://x.com/mehmet/status/1" }), hidden);
-});
-
-test("only instagram without a watch cookie carries a note", async () => {
-  const { listeners } = load({ storage: { ...SETTINGS }, fetch: async () => json(watchBody([], { instagram: false, x: false, tiktok: false })) });
-  assert.equal((await ask(listeners, { type: "watch-status", url: "https://www.instagram.com/ayse/" })).note, "noteStories");
-  assert.equal((await ask(listeners, { type: "watch-status", url: "https://x.com/m" })).note, null);
-  assert.equal((await ask(listeners, { type: "watch-status", url: "https://www.tiktok.com/@z" })).note, null);
-});
-
-test("the button follows the server's platform switches", async () => {
-  const platforms = { instagram: true, x: false, tiktok: true, youtube: true };
-  const visible = async (body, url) => {
-    const { listeners } = load({ storage: { ...SETTINGS, sites: { tiktok: false } }, fetch: async () => json(body) });
-    return (await ask(listeners, { type: "watch-status", url })).visible;
-  };
-  const now = { ...watchBody(), platforms };
-  assert.equal(await visible(now, "https://x.com/m"), false);
-  assert.equal(await visible(now, "https://www.tiktok.com/@z"), true);
-  assert.equal(await visible(now, "https://www.youtube.com/@nasa/videos"), true);
-  // A server from before the switches: everything it could watch, which YouTube was not.
-  assert.equal(await visible(watchBody(), "https://x.com/m"), true);
-  assert.equal(await visible(watchBody(), "https://www.youtube.com/@nasa"), false);
-});
-
-test("watch-toggle adds and removes", async () => {
-  let profiles = [];
-  const fetch = async (url, init = {}) => {
-    if (url === "https://srv/watch/profiles" && init.method === "POST") {
-      assert.deepEqual(JSON.parse(init.body), { url: "https://www.tiktok.com/@zeynep" });
-      profiles = [{ id: 5, platform: "tiktok", username: "zeynep" }];
-      return json(profiles[0], 201);
-    }
-    if (url === "https://srv/watch/profiles/5" && init.method === "DELETE") {
-      profiles = [];
-      return json({ deleted: true });
-    }
-    return json(watchBody(profiles));
-  };
-  const { listeners, calls } = load({ storage: { ...SETTINGS }, fetch });
-  const url = "https://www.tiktok.com/@zeynep";
-  assert.equal((await ask(listeners, { type: "watch-status", url })).watched, false);
-  assert.equal((await ask(listeners, { type: "watch-toggle", url })).watched, true);
-  assert.equal((await ask(listeners, { type: "watch-status", url })).watched, true);
-  assert.equal((await ask(listeners, { type: "watch-toggle", url })).watched, false);
-  assert.ok(calls.fetched.some(([method]) => method === "DELETE"));
-});
-
-test("a failed toggle answers with the error and notifies", async () => {
-  const fetch = async (url, init = {}) => (init.method === "POST" ? json({ detail: "Geçersiz veya eksik API anahtarı." }, 401) : json(watchBody()));
-  const { listeners, calls } = load({ storage: { ...SETTINGS }, fetch });
-  const answer = await ask(listeners, { type: "watch-toggle", url: "https://x.com/m" });
-  assert.equal(answer.error, "Geçersiz veya eksik API anahtarı.");
-  assert.ok(calls.shown.some((n) => n.message.includes("errWatch")));
-});
-
 test("the watch alarm is set when the extension is installed", async () => {
   const { listeners, calls } = load({ storage: { ...SETTINGS }, fetch: async () => json({ last_id: 0, notifications: [] }) });
   await listeners.installed({});
@@ -266,38 +187,6 @@ test("a startup poll and an alarm poll at the same moment show each notification
   await new Promise((resolve) => setTimeout(resolve, 80));
   assert.equal(calls.fetched.filter(([, url]) => url.includes("notifications")).length, 1);
   assert.deepEqual(calls.shown.map((n) => n.title), ["t1", "t2"]);
-});
-
-test("a toggle from a stale label changes nothing and answers the real state", async () => {
-  const fetch = async (url, init = {}) => {
-    assert.ok(!init.method || init.method === "GET", `no ${init.method}`);
-    return json(watchBody([]));
-  };
-  const { listeners, calls, storage } = load({ storage: { ...SETTINGS }, fetch });
-  const answer = await ask(listeners, { type: "watch-toggle", url: "https://x.com/m", watched: true });
-  assert.deepEqual(answer, { visible: true, watched: false, note: null });
-  assert.ok(calls.fetched.every(([method]) => method === "GET"));
-  assert.equal(storage.watchChanged, undefined);
-});
-
-test("a real toggle tells other tabs, and a change from the popup drops the cache", async () => {
-  let profiles = [];
-  const fetch = async (url, init = {}) => {
-    if (init.method === "POST") {
-      profiles = [{ id: 5, platform: "x", username: "m" }];
-      return json(profiles[0], 201);
-    }
-    return json(watchBody(profiles));
-  };
-  const { listeners, calls, storage } = load({ storage: { ...SETTINGS }, fetch });
-  await ask(listeners, { type: "watch-toggle", url: "https://x.com/m", watched: false });
-  assert.equal(typeof storage.watchChanged, "number");
-  // The popup removed it behind the cache's back.
-  profiles = [];
-  const before = calls.fetched.length;
-  listeners.storage({ watchChanged: { newValue: Date.now() } }, "local");
-  assert.equal((await ask(listeners, { type: "watch-status", url: "https://x.com/m" })).watched, false);
-  assert.equal(calls.fetched.length, before + 1);
 });
 
 const VIDEO = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";

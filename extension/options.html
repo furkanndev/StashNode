@@ -9,9 +9,23 @@
     h1 { color: #d1a03e; }
     h2 { margin: 32px 0 8px; font-size: 15px; }
     #status { min-height: 1.5em; margin: 12px 0 20px; }
-    #form label { display: block; margin: 16px 0 4px; }
-    #form input { box-sizing: border-box; width: 100%; padding: 8px; background: #171717; color: #eee; border: 1px solid #333; border-radius: 6px; }
-    #form button { margin: 16px 8px 0 0; padding: 8px 14px; background: #d1a03e; color: #0d0d0d; border: 0; border-radius: 6px; cursor: pointer; }
+    .fields label { display: block; margin: 16px 0 4px; }
+    .fields input { box-sizing: border-box; width: 100%; padding: 8px; background: #171717; color: #eee; border: 1px solid #333; border-radius: 6px; font: inherit; }
+    .fields button { margin: 16px 8px 0 0; padding: 8px 14px; background: #d1a03e; color: #0d0d0d; border: 0; border-radius: 6px; font: inherit; cursor: pointer; }
+    .fields button.plain { background: #2a2a2a; color: #eee; }
+    .fields button:disabled { opacity: 0.5; cursor: default; }
+    .fields p[role="status"] { margin: 12px 0 0; overflow-wrap: anywhere; }
+    .card { padding: 14px; border-radius: 12px; background: #171717; }
+    .card + .card { margin-top: 12px; }
+    .card input { background: #0d0d0d; }
+    .card h3 { margin: 0; font-size: 14px; }
+    .card h3 small { color: #a3a3a3; font-weight: 400; }
+    .card > .hint { margin: 0; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .row input { flex: 1; width: auto; min-width: 0; }
+    .row button { margin: 0; }
+    .row:empty { display: none; }
+    #telegramChats { margin-top: 8px; }
     [data-watch="setup"] { display: none; } /* this is the settings page */
     .hint { color: #a3a3a3; font-size: 13px; margin: 8px 0 0; }
     .notify { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; background: #171717; cursor: pointer; }
@@ -20,7 +34,7 @@
 <body>
   <h1>StashNode</h1>
   <h2 data-i18n="optConnection"></h2>
-  <form id="form">
+  <form id="form" class="fields">
     <label for="server" data-i18n="optServer"></label>
     <input id="server" placeholder="https://192.168.1.100:18203" required>
     <label for="key" data-i18n="optKey"></label>
@@ -30,14 +44,63 @@
   </form>
   <p id="status" role="status"></p>
   <div id="panel"></div>
-  <h2 data-i18n="optWatch"></h2>
-  <label class="notify"><span data-i18n="optWatchNotify"></span><input type="checkbox" role="switch" id="watchNotify"></label>
-  <p class="hint" data-i18n="optWatchHint"></p>
+  <div id="watchMore" hidden>
+    <section id="notify" hidden>
+      <h2 data-i18n="notifyTitle"></h2>
+      <form id="notifyLogin" class="fields card" hidden>
+        <p class="hint" id="notifyAsk"></p>
+        <p class="bad" id="notifyHttp" data-i18n="notifyHttp" hidden></p>
+        <label for="notifyPassword" data-i18n="notifyPassword"></label>
+        <input id="notifyPassword" type="password" autocomplete="current-password" required>
+        <div id="notifyRepeat" hidden>
+          <label for="notifyPassword2" data-i18n="notifyPassword2"></label>
+          <input id="notifyPassword2" type="password" autocomplete="new-password">
+        </div>
+        <button type="submit" id="notifyEnter"></button>
+      </form>
+      <p id="notifyStatus" role="status"></p>
+      <div id="notifyForms" hidden>
+        <form id="notifyTelegram" class="fields card">
+          <h3>Telegram <small id="telegramSource"></small></h3>
+          <label for="telegramToken" data-i18n="notifyBot"></label>
+          <input id="telegramToken" type="password" autocomplete="new-password">
+          <label for="telegramChat" data-i18n="notifyChat"></label>
+          <div class="row"><input id="telegramChat" autocomplete="off"><button type="button" class="plain" id="telegramFind" data-i18n="notifyFind"></button></div>
+          <div class="row" id="telegramChats"></div>
+          <button type="submit" data-i18n="optSave"></button>
+          <button type="button" class="plain" id="telegramRemove" data-i18n="watchRemove" hidden></button>
+          <p id="telegramStatus" role="status"></p>
+        </form>
+        <form id="notifyNtfy" class="fields card">
+          <h3>ntfy <small id="ntfySource"></small></h3>
+          <label for="ntfyUrl" data-i18n="notifyUrl"></label>
+          <input id="ntfyUrl" inputmode="url" autocomplete="off" placeholder="https://ntfy.sh">
+          <label for="ntfyTopic" data-i18n="notifyTopic"></label>
+          <input id="ntfyTopic" autocomplete="off">
+          <label for="ntfyToken" data-i18n="notifyToken"></label>
+          <input id="ntfyToken" type="password" autocomplete="new-password">
+          <button type="submit" data-i18n="optSave"></button>
+          <button type="button" class="plain" id="ntfyRemove" data-i18n="watchRemove" hidden></button>
+          <p id="ntfyStatus" role="status"></p>
+        </form>
+        <div class="fields">
+          <button type="button" class="plain" id="notifyTest" data-i18n="notifyTest"></button>
+          <button type="button" class="plain" id="notifySignOut" data-i18n="notifySignOut"></button>
+          <p id="notifyTestStatus" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <h2 data-i18n="optWatch"></h2>
+    <label class="notify"><span data-i18n="optWatchNotify"></span><input type="checkbox" role="switch" id="watchNotify"></label>
+    <p class="hint" data-i18n="optWatchHint"></p>
+  </div>
+  <!-- /watchMore -->
   <script src="lib/api.js"></script>
   <script src="lib/sites.js"></script>
   <script src="lib/profile-link.js"></script>
   <script src="lib/watch-list.js"></script>
   <script src="lib/panel.js"></script>
+  <script src="lib/notify-settings.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

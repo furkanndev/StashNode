@@ -56,5 +56,7 @@ document.getElementById("test").addEventListener("click", async () => {
   }
 });
 
-// The Download and Watch tabs, the same as in the toolbar popup.
-StashPanel.startPanel(document.getElementById("panel"));
+// The Download and Watch pages, the same as in the toolbar popup. The notification settings
+// belong to watching, so they are part of the Watch page.
+StashPanel.startPanel(document.getElementById("panel"), { watch: [document.getElementById("watchMore")] });
+StashNotifySettings.startNotifySettings();

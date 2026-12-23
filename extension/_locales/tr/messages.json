@@ -210,5 +210,95 @@
   },
   "watchBadLink": {
     "message": "Bu bir profil linki değil. Örnek: x.com/kullanici"
+  },
+  "notifyTitle": {
+    "message": "Telefon bildirimleri"
+  },
+  "notifyPassAsk": {
+    "message": "Telegram ve ntfy ayarları sunucudaki ayar parolasıyla korunuyor. Web arayüzünün Ayarlar sekmesindeki parolayı girin."
+  },
+  "notifyPassNew": {
+    "message": "Telegram ve ntfy ayarları için bir parola belirleyin (en az 8 karakter). Web arayüzünün Ayarlar sekmesi de aynı parolayı kullanır."
+  },
+  "notifyHttp": {
+    "message": "Sunucu adresi http: parola ağda şifrelenmeden gider. Varsa https adresini kullanın."
+  },
+  "notifyPassword": {
+    "message": "Parola"
+  },
+  "notifyPassword2": {
+    "message": "Parola (yeniden)"
+  },
+  "notifySignIn": {
+    "message": "Giriş yap"
+  },
+  "notifySet": {
+    "message": "Parolayı belirle"
+  },
+  "notifyMismatch": {
+    "message": "Parolalar aynı değil."
+  },
+  "notifyEnded": {
+    "message": "Oturum bitti, yeniden giriş yapın."
+  },
+  "notifyBot": {
+    "message": "Bot anahtarı (Telegram'da @BotFather verir)"
+  },
+  "notifyChat": {
+    "message": "Sohbet numarası (botunuza bir mesaj atıp Bul'a basın)"
+  },
+  "notifyFind": {
+    "message": "Bul"
+  },
+  "notifyUrl": {
+    "message": "Sunucu adresi"
+  },
+  "notifyTopic": {
+    "message": "Konu (tahmin edilmesi zor bir ad)"
+  },
+  "notifyToken": {
+    "message": "Erişim anahtarı (isteğe bağlı)"
+  },
+  "notifySecret": {
+    "message": "Kayıtlı. Değiştirmek için yenisini yazın."
+  },
+  "notifyWeb": {
+    "message": "(kayıtlı)"
+  },
+  "notifyEnv": {
+    "message": "(sunucunun ortam değişkenlerinden)"
+  },
+  "notifySaved": {
+    "message": "Kaydedildi."
+  },
+  "notifyTokenGone": {
+    "message": "Kaydedildi. Adres değiştiği için eski erişim anahtarı silindi; sunucu anahtar istiyorsa yeniden girin."
+  },
+  "notifyRemoved": {
+    "message": "Silindi."
+  },
+  "notifyRemoveAsk": {
+    "message": "Silinsin mi?"
+  },
+  "notifyChatsNone": {
+    "message": "Mesaj bulunamadı. Önce botunuza bir mesaj gönderin."
+  },
+  "notifyChatsPick": {
+    "message": "Sohbeti seçin, sonra kaydedin."
+  },
+  "notifyTest": {
+    "message": "Test bildirimi gönder"
+  },
+  "notifySent": {
+    "message": "gönderildi"
+  },
+  "notifyFailed": {
+    "message": "gönderilemedi"
+  },
+  "notifyNone": {
+    "message": "Önce Telegram veya ntfy ayarlarını kaydedin."
+  },
+  "notifySignOut": {
+    "message": "Ayarlardan çık"
   }
 }

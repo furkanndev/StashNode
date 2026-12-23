@@ -85,7 +85,8 @@
     return { box, draw };
   }
 
-  async function startPanel(root) {
+  // `more` adds a page's own elements below what every panel has: { watch: [element] }.
+  async function startPanel(root, more = {}) {
     const t = (key) => chrome.i18n.getMessage(key);
     const { panelTab } = await chrome.storage.local.get("panelTab");
 
@@ -149,6 +150,10 @@
         el("ul", { "data-watch": "list", class: "watch-list" }),
       ],
     };
+    for (const [name, elements] of Object.entries(more)) {
+      bodies[name].push(...elements);
+      for (const element of elements) element.hidden = false;
+    }
     const labels = { download: t("panelDownload"), watch: t("panelWatch") };
     const tabs = TABS.map((name) =>
       el("button", { type: "button", role: "tab", id: `tab-${name}`, "aria-controls": `panel-${name}` }, labels[name]),

@@ -107,7 +107,7 @@ Open the StashNode address in a browser. Paste the link on the **Download** tab 
 
 The **Settings** tab of the web interface sets the notification channels, the profile watch options and the cookie files. Changes apply at once; the container does not have to be recreated.
 
-* **Password:** the first visit asks you to choose one (at least 8 characters). Whoever opens the tab first chooses it, so do this right after installing. Only this tab asks for it: downloads, the iOS Shortcut and the browser extension work as before. A session lasts 12 hours and ends when the server restarts or the browser tab closes.
+* **Password:** the first visit asks you to choose one (at least 8 characters). Whoever opens the tab first chooses it, so do this right after installing. Only this tab and the notification settings in the browser extension ask for it: downloads, the iOS Shortcut and the rest of the extension work as before. A session lasts 12 hours and ends when the server restarts or the browser tab closes (in the extension: when the browser closes).
 * **Forgotten or changed password:** remove it on the server, then choose a new one on the page. Saved settings stay.
   ```bash
   docker exec stashnode python -m app.settings_store reset-password
@@ -146,7 +146,7 @@ On Facebook and TikTok, no button appears for a post whose link cannot be found 
 
 Where no button appears, right-click the post link and choose **Download with StashNode**. On a swipeable post, the button downloads only the photo or video currently on screen; to get the whole post, right-click the post's date link. If the item on screen cannot be determined, everything is downloaded. Private accounts do not use your browser session; they need `config/cookies/instagram.txt` on the server.
 
-**Two tabs.** The toolbar icon opens a small window with a **Download** and a **Watch** tab; the settings page shows the same two. **Download** holds the switches of the download button. **Watch** holds one switch per watched platform (Instagram, X, TikTok, YouTube) and the watch list: each account's status, **Check now**, **Pause** and **Remove**. Paste a profile link into the box above the list and the account is added at once (a typed link: press Enter). The watch switches live on the server: switching a platform off stops its checks and its phone notifications for everyone who uses the server, drops the ones waiting to be sent, and keeps its accounts on the list.
+**Two tabs.** The toolbar icon opens a small window with a **Download** and a **Watch** tab; the settings page shows the same two as separate pages, below the server connection. Its **Watch** page also has the notification settings: Telegram and ntfy (behind the server's [settings password](#settings-page)) and the desktop notifications of this browser. **Download** holds the switches of the download button. **Watch** holds one switch per watched platform (Instagram, X, TikTok, YouTube) and the watch list: each account's status, **Check now**, **Pause** and **Remove**. Paste a profile link into the box above the list and the account is added at once (a typed link: press Enter). The watch switches live on the server: switching a platform off stops its checks and its phone notifications for everyone who uses the server, drops the ones waiting to be sent, and keeps its accounts on the list.
 
 **Profile watch from the browser.** On an Instagram, X, TikTok or YouTube profile page, a **Watch** / **Watching ✓** button in the bottom-right corner adds the account to the server's watch list or removes it. It follows the switches of the Watch tab, not those of the Download tab, and does not appear on post, reel, story, tweet or video pages. On Instagram a note says when stories, and usually posts, need a login on the server. New items are also shown as notifications on this computer, about every 5 minutes while the browser is open, without pictures; clicking one opens the item. A switch on the settings page turns them off for this browser only (if the extension is in two browsers, each shows them). For all of this the extension talks only to your StashNode server, never to the sites themselves, so your signed-in accounts are not used.
 
@@ -284,7 +284,7 @@ The server checks every profile about every 45 minutes (`WATCH_INTERVAL_MINUTES`
 
 ### Notifications: ntfy and Telegram
 
-Set one or both on the [Settings page](#settings-page), or with the environment variables below followed by recreating the container. Without any channel, new items only show in the web interface.
+Set one or both on the [Settings page](#settings-page), on the **Watch** page of the browser extension's settings, or with the environment variables below followed by recreating the container. Without any channel, new items only show in the web interface.
 
 * **ntfy:** install the ntfy app on your phone and subscribe to a topic with a hard-to-guess name. Set `NTFY_URL` (for example `https://ntfy.sh`, or your own ntfy server) and `NTFY_TOPIC`. `NTFY_TOKEN` is optional, for servers that need an access token.
 * **Telegram:** create a bot with [@BotFather](https://t.me/BotFather) and set `TELEGRAM_BOT_TOKEN`. Send your bot a message; **Find** on the Settings page then fills in the chat id. (For `TELEGRAM_CHAT_ID`, open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id`.)

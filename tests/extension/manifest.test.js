@@ -27,7 +27,7 @@ test("both languages define every message the code asks for", () => {
   const tr = Object.keys(json("_locales/tr/messages.json")).sort();
   assert.deepEqual(Object.keys(json("_locales/en/messages.json")).sort(), tr);
 
-  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js", "popup.js", "popup.html", "lib/watch-list.js", "lib/panel.js"]
+  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js", "popup.js", "popup.html", "lib/watch-list.js", "lib/panel.js", "lib/notify-settings.js"]
     .map(read)
     .join("\n");
   const used = [
@@ -64,8 +64,8 @@ test("the Instagram media watcher runs inside the page, from the start", () => {
   assert.equal(button.world, undefined); // the button needs the extension's own APIs
 });
 
-test("version is 0.11.0", () => {
-  assert.equal(json("manifest.json").version, "0.11.0");
+test("version is 0.12.0", () => {
+  assert.equal(json("manifest.json").version, "0.12.0");
 });
 
 test("the settings page has the desktop notification switch", () => {
@@ -78,9 +78,19 @@ test("the settings page has the desktop notification switch", () => {
 
 test("the server connection comes first on the settings page", () => {
   const page = read("options.html");
-  const places = ['data-i18n="optConnection"', 'id="form"', 'id="status"', 'id="panel"', 'data-i18n="optWatch"'].map((part) => page.indexOf(part));
+  const places = ['data-i18n="optConnection"', 'id="form"', 'id="status"', 'id="panel"'].map((part) => page.indexOf(part));
   assert.ok(places.every((place) => place > 0));
   assert.deepEqual(places, [...places].sort((a, b) => a - b));
+});
+
+// Everything under the tabs belongs to one of them: options.js hands this part to the Watch page.
+test("all notification settings are on the Watch page", () => {
+  const page = read("options.html");
+  const start = page.indexOf('<div id="watchMore" hidden>');
+  const more = page.slice(start, page.indexOf("<!-- /watchMore -->"));
+  assert.ok(start > page.indexOf('id="panel"'));
+  for (const id of ["watchNotify", "notifyLogin", "notifyTelegram", "notifyNtfy", "notifyTest"]) assert.match(more, new RegExp(`id="${id}"`), id);
+  assert.match(read("options.js"), /startPanel\(document\.getElementById\("panel"\), \{ watch: \[document\.getElementById\("watchMore"\)\] \}\)/);
 });
 
 test("the popup and the settings page show the same two tabs", () => {

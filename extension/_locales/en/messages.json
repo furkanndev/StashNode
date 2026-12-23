@@ -210,5 +210,95 @@
   },
   "watchBadLink": {
     "message": "This is not a profile link. Example: x.com/username"
+  },
+  "notifyTitle": {
+    "message": "Phone notifications"
+  },
+  "notifyPassAsk": {
+    "message": "The Telegram and ntfy settings are behind the server's settings password, the one from the Settings tab of the web interface."
+  },
+  "notifyPassNew": {
+    "message": "Choose a password for the Telegram and ntfy settings (at least 8 characters). The Settings tab of the web interface uses the same one."
+  },
+  "notifyHttp": {
+    "message": "The server address is http: the password travels the network unencrypted. Use the https address if you have one."
+  },
+  "notifyPassword": {
+    "message": "Password"
+  },
+  "notifyPassword2": {
+    "message": "Password (again)"
+  },
+  "notifySignIn": {
+    "message": "Sign in"
+  },
+  "notifySet": {
+    "message": "Set the password"
+  },
+  "notifyMismatch": {
+    "message": "The passwords differ."
+  },
+  "notifyEnded": {
+    "message": "The session ended, sign in again."
+  },
+  "notifyBot": {
+    "message": "Bot token (from @BotFather in Telegram)"
+  },
+  "notifyChat": {
+    "message": "Chat id (send your bot a message, then press Find)"
+  },
+  "notifyFind": {
+    "message": "Find"
+  },
+  "notifyUrl": {
+    "message": "Server address"
+  },
+  "notifyTopic": {
+    "message": "Topic (a hard-to-guess name)"
+  },
+  "notifyToken": {
+    "message": "Access token (optional)"
+  },
+  "notifySecret": {
+    "message": "Saved. Type a new one to change it."
+  },
+  "notifyWeb": {
+    "message": "(saved)"
+  },
+  "notifyEnv": {
+    "message": "(from the server's environment)"
+  },
+  "notifySaved": {
+    "message": "Saved."
+  },
+  "notifyTokenGone": {
+    "message": "Saved. The address changed, so the old access token was removed; enter it again if the server needs one."
+  },
+  "notifyRemoved": {
+    "message": "Removed."
+  },
+  "notifyRemoveAsk": {
+    "message": "Remove it?"
+  },
+  "notifyChatsNone": {
+    "message": "No messages found. Send your bot a message first."
+  },
+  "notifyChatsPick": {
+    "message": "Pick the chat, then save."
+  },
+  "notifyTest": {
+    "message": "Send a test notification"
+  },
+  "notifySent": {
+    "message": "sent"
+  },
+  "notifyFailed": {
+    "message": "failed"
+  },
+  "notifyNone": {
+    "message": "Save the Telegram or ntfy settings first."
+  },
+  "notifySignOut": {
+    "message": "Sign out"
   }
 }

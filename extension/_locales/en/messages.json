@@ -130,6 +130,9 @@
   "watchStories": {
     "message": "Stories"
   },
+  "watchAvatar": {
+    "message": "Profile photo"
+  },
   "watchOk": {
     "message": "working"
   },

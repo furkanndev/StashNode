@@ -10,7 +10,7 @@ A lightweight media downloader that runs in Docker on a home server. Using iOS S
 * **X GIFs:** X serves GIFs as silent MP4s; StashNode converts them to looping `.gif` files with `ffmpeg` (the file is much larger than the MP4 and limited to 256 colors). If conversion fails, it saves the `.mp4` instead.
 * **Atomic file writes:** Downloads are finished in `data/tmp/` first and then moved into the shared folder atomically, so iOS never sees a half-written file.
 * **Duplicate protection:** Strips tracking parameters (`?igsh=`, `?s=`, `?t=`, `utm_*`) and does not download the same video twice. If you delete the file over Samba, you can download it again.
-* **Profile watch:** Add X, Instagram, TikTok or YouTube profiles and get a phone notification (ntfy and/or Telegram) when they share a new post or story. It only notifies; nothing is downloaded. See [Profile Watch](#profile-watch).
+* **Profile watch:** Add X, Instagram, TikTok or YouTube profiles and get a phone notification (ntfy and/or Telegram) when they share a new post or story, or change their profile photo (not on Instagram). It only notifies; nothing is downloaded. See [Profile Watch](#profile-watch).
 * **Settings page:** Notification channels, profile watch options and cookie files can be set from the web interface, behind a password of their own, without a restart. See [Settings Page](#settings-page).
 * **Cookie hot-reload:** Drop `config/cookies/instagram.txt`, `x.txt` or `facebook.txt` in place and they are picked up without restarting the container.
 
@@ -276,13 +276,15 @@ Supported links: reels, `watch` and page videos, posts that contain a video, sin
 
 ## Profile Watch
 
-StashNode can keep an eye on X, Instagram, TikTok and YouTube profiles and notify your phone when one of them shares a new post or story. It is a separate feature from downloading: it **only notifies**. The notification links to the post; download it the usual way if you want it.
+StashNode can keep an eye on X, Instagram, TikTok and YouTube profiles and notify your phone when one of them shares a new post or story or changes its profile photo. It is a separate feature from downloading: it **only notifies**. The notification links to the post; download it the usual way if you want it.
 
 ### Adding profiles
 
 Open the web interface and use the **Profile watch** section: paste a profile link (`instagram.com/user`, `x.com/user`, `tiktok.com/@user`, `youtube.com/@channel`) and press **Add**. Everything already on the profile counts as seen, so you are not flooded with old posts. Each account can be checked now, paused or removed, and **Recently found** lists what was found lately.
 
 The server checks every profile about every 45 minutes (`WATCH_INTERVAL_MINUTES`, at least 15), with random gaps between checks. It looks only at an account's **five newest posts** (pinned old ones do not count) and at all of its current stories; if more than five posts appear between two checks, the older ones are not announced. More than three new items from one account in one round arrive as a single summary ("5 yeni story"). If an account cannot be checked three times in a row you get one warning, and another when it works again.
+
+On X, TikTok and YouTube the **profile photo** is looked at about twice a day, and on **Check now**. The photo in place when watching starts counts as seen; a new one is announced with its picture. Removing the photo is not announced on X. A photo that cannot be read shows as an error in the list but sends no warning.
 
 ### Notifications: ntfy and Telegram
 
@@ -295,12 +297,12 @@ Use **Send a test notification** in the web interface to check the setup. `WATCH
 
 ### What needs a cookie
 
-| Platform | Posts | Stories | Cookie |
-| :--- | :--- | :--- | :--- |
-| Instagram | Posts and reels | Yes | Needed for stories (`watch/instagram.txt`). Posts are tried without one first; Instagram usually refuses that, and then the same cookie is used |
-| X | The account's own posts (not reposts or replies) | — | Never used. X shows visitors only part of a profile and may refuse at times; private accounts cannot be watched |
-| TikTok | Videos and photos | When TikTok shows them to visitors | Never used |
-| YouTube | Videos and Shorts, from the channel's public feed | — | Never used |
+| Platform | Posts | Stories | Profile photo | Cookie |
+| :--- | :--- | :--- | :--- | :--- |
+| Instagram | Posts and reels | Yes | Not watched: Instagram does not show it without a login | Needed for stories (`watch/instagram.txt`). Posts are tried without one first; Instagram usually refuses that, and then the same cookie is used |
+| X | The account's own posts (not reposts or replies) | — | Yes | Never used. X shows visitors only part of a profile and may refuse at times; private accounts cannot be watched |
+| TikTok | Videos and photos | When TikTok shows them to visitors | Yes | Never used |
+| YouTube | Videos and Shorts, from the channel's public feed | — | Yes | Never used |
 
 Upload the Instagram watch cookie on the [Settings page](#settings-page), or put it in **`config/cookies/watch/instagram.txt`** (Netscape format as in [Adding Cookies](#adding-cookies-if-instagram--x--facebook-fail)). It is used only by profile watch and **does not change how downloads work**; downloads keep using `config/cookies/` alone. Without it, stories show **login required** and start on their own once the file is in place. An `x.txt` or `tiktok.txt` left in that folder by an older version is ignored.
 
@@ -351,7 +353,7 @@ If `API_KEY` is set in `.env`, all endpoints except `/health` require an `X-API-
 
 ## Version and Build Number
 
-Shown next to the title and at the bottom of the home page, and in `/health` and `/docs`. The version is the `VERSION` value in `app/version.py`; the build number is the git commit count. Since `.git` is not shipped to the server, the number is added to the package as an `app/BUILD` file; if you run `docker build` by hand, the build shows as `dev`.
+Shown next to the title and at the bottom of the home page, and in `/health` and `/docs`. The version is the `VERSION` value in `app/version.py`. The browser extension (`extension/manifest.json`) and the Docker image (the `org.opencontainers.image.version` label in the `Dockerfile`, which Docker panels show) carry the same number; raise all three together, `tests/test_version.py` fails when they differ. The build number is the git commit count. Since `.git` is not shipped to the server, the number is added to the package as an `app/BUILD` file; if you run `docker build` by hand, the build shows as `dev`.
 
 ## Updating `yt-dlp`
 

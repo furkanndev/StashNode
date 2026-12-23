@@ -130,6 +130,9 @@
   "watchStories": {
     "message": "Story'ler"
   },
+  "watchAvatar": {
+    "message": "Profil fotoğrafı"
+  },
   "watchOk": {
     "message": "çalışıyor"
   },

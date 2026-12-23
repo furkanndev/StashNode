@@ -174,7 +174,7 @@ def test_x_and_tiktok_never_get_a_cookie(env) -> None:
     env.fetcher.set("x", "mehmet", "posts", FeedFetchError("login required", auth=True))
     env.fetcher.set("tiktok", "zeynep", "posts", FeedFetchError("login required", auth=True))
     run(env.svc.run_due_once())
-    assert len(env.fetcher.calls) == 3 and not any(used for *_, used in env.fetcher.calls)
+    assert len(env.fetcher.calls) == 5 and not any(used for *_, used in env.fetcher.calls)
     feed = _posts_feed(env, x)
     assert feed.failures == 1 and not feed.needs_login
     assert feed.next_check_at == (START + timedelta(minutes=90)).isoformat(timespec="seconds")
@@ -404,7 +404,7 @@ def test_request_check_rate_limited_2_minutes(env) -> None:
     p = env.svc.add_profile("https://www.tiktok.com/@zeynep")
     run(env.svc.run_due_once())
     assert env.svc.request_check(p.id) is True
-    assert len(env.store.due_feeds(env.clock().isoformat(timespec="seconds"))) == 2
+    assert len(env.store.due_feeds(env.clock().isoformat(timespec="seconds"))) == 3
     env.clock.advance(seconds=90)
     assert env.svc.request_check(p.id) is False
     env.clock.advance(seconds=31)
@@ -462,8 +462,7 @@ def test_feed_error_inside_check_is_isolated_and_rescheduled(env, monkeypatch) -
     monkeypatch.setattr(env.svc, "_succeeded", boom)
     run(env.svc.run_due_once())
     assert ("tiktok", "zeynep", "posts", False) in env.fetcher.calls
-    [feed] = env.store.feeds_of(a.id)
-    assert feed.next_check_at > START.isoformat(timespec="seconds")
+    assert all(feed.next_check_at > START.isoformat(timespec="seconds") for feed in env.store.feeds_of(a.id))
 
 
 def test_two_feed_profile_sends_one_alert_and_one_recovery(env) -> None:
@@ -542,7 +541,7 @@ def test_shorter_interval_pulls_checks_in(env) -> None:
 
     run(go())
     limit = (START + timedelta(minutes=15)).isoformat(timespec="seconds")
-    assert {f.next_check_at for f in env.store.feeds_of(p.id)} == {limit}
+    assert {f.next_check_at for f in env.store.feeds_of(p.id) if f.kind != "avatar"} == {limit}
 
 
 def test_disable_lets_the_running_check_finish_and_stops(env) -> None:
@@ -568,9 +567,9 @@ def test_disable_lets_the_running_check_finish_and_stops(env) -> None:
         await until(env.svc._task.done)
 
     run(go())
-    posts, stories = env.store.feeds_of(p.id)
+    posts, *others = env.store.feeds_of(p.id)
     assert posts.baseline_done and env.store.known_keys(p.id, "posts") == {"posts:1"}
-    assert not stories.baseline_done
+    assert not any(feed.baseline_done for feed in others)
     assert [kind for _, _, kind, _ in env.fetcher.calls] == ["posts"]
 
 

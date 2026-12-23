@@ -28,6 +28,9 @@ COPY app ./app
 COPY entrypoint.sh /entrypoint.sh
 RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 
+# Same number as app/version.py (tests/test_version.py checks it); Docker panels show it.
+LABEL org.opencontainers.image.version="1.7.0"
+
 EXPOSE 8484
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \

@@ -176,6 +176,12 @@ class WatchStore:
                 CREATE INDEX IF NOT EXISTS idx_watch_items_state ON watch_items(state);
                 """
             )
+            # Accounts added before a kind of feed existed get it too.
+            for row in self._conn.execute("SELECT id, platform, added_at FROM watched_profiles").fetchall():
+                self._conn.executemany(
+                    "INSERT OR IGNORE INTO watch_feeds (profile_id, kind, next_check_at) VALUES (?, ?, ?)",
+                    [(row["id"], kind, row["added_at"]) for kind in feeds_for(row["platform"])],
+                )
             self._conn.commit()
 
     def close(self) -> None:
@@ -266,10 +272,11 @@ class WatchStore:
             self._conn.commit()
 
     def cap_next_checks(self, at: str) -> None:
-        """No healthy feed waits longer than this; failing feeds keep their backoff."""
+        """No healthy feed waits longer than this; failing feeds keep their backoff, photos their own pace."""
         with self._lock:
             self._conn.execute(
-                "UPDATE watch_feeds SET next_check_at = ? WHERE failures = 0 AND next_check_at > ?", (at, at)
+                "UPDATE watch_feeds SET next_check_at = ? WHERE failures = 0 AND kind != 'avatar' AND next_check_at > ?",
+                (at, at),
             )
             self._conn.commit()
 
@@ -329,6 +336,14 @@ class WatchStore:
                 "SELECT item_key FROM watch_items WHERE profile_id = ? AND kind = ?", (profile_id, kind)
             ).fetchall()
             return {row[0] for row in rows}
+
+    def last_key(self, profile_id: int, kind: FeedKind) -> str | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT item_key FROM watch_items WHERE profile_id = ? AND kind = ? ORDER BY id DESC LIMIT 1",
+                (profile_id, kind),
+            ).fetchone()
+            return row[0] if row else None
 
     def add_items(self, profile_id: int, items: list[NewItem], state: ItemState, now: str) -> list[Item]:
         added: list[Item] = []

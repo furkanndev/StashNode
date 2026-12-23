@@ -10,7 +10,7 @@ from urllib.parse import quote, unquote, urlsplit
 from app.url_utils import UnsupportedURLError, _extract_first_url, _strip_host_prefix
 
 Platform = Literal["instagram", "x", "tiktok", "youtube"]
-FeedKind = Literal["posts", "stories"]
+FeedKind = Literal["posts", "stories", "avatar"]
 
 WATCHED_PLATFORMS: tuple[Platform, ...] = ("instagram", "x", "tiktok", "youtube")
 # Every other platform is only ever read signed out.
@@ -114,7 +114,9 @@ def parse_profile_url(raw: str) -> ProfileRef:
 
 
 def feeds_for(platform: Platform) -> tuple[FeedKind, ...]:
-    return ("posts",) if platform in ("x", "youtube") else ("posts", "stories")
+    if platform == "instagram":  # shows no profile photo without a login
+        return ("posts", "stories")
+    return ("posts", "stories", "avatar") if platform == "tiktok" else ("posts", "avatar")
 
 
 def feed_requires_cookie(platform: Platform, feed: FeedKind) -> bool:
@@ -137,6 +139,8 @@ def feed_source_url(platform: Platform, username: str, feed: FeedKind) -> str:
             return f"https://www.instagram.com/stories/{username}/"
         return f"https://www.instagram.com/{username}/posts/"
     if platform == "x":
+        if feed == "avatar":
+            return f"https://x.com/{username}/photo"
         return f"https://x.com/{username}/posts"  # /tweets adds the replies, which X shows only after a login
     return f"https://www.tiktok.com/@{username}/{feed}"
 

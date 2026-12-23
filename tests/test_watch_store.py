@@ -59,16 +59,17 @@ def test_paused_profile_not_due(store: WatchStore) -> None:
     assert store.set_paused(p.id, True).paused is True
     assert store.due_feeds(NOW) == []
     store.set_paused(p.id, False)
-    assert len(store.due_feeds(NOW)) == 2
+    assert len(store.due_feeds(NOW)) == 3
     assert store.set_paused(999, True) is None
 
 
 def test_due_feeds_respects_next_check_and_order(store: WatchStore) -> None:
     p = store.add_profile(ProfileRef("x", "m"), NOW)
-    [feed] = store.feeds_of(p.id)
-    _save(store, feed.id, next_check_at=LATER)
+    posts, avatar = store.feeds_of(p.id)
+    _save(store, posts.id, next_check_at=LATER)
+    _save(store, avatar.id, next_check_at="2026-12-22T10:30:00+00:00")
     assert store.due_feeds(NOW) == []
-    assert [f.id for f in store.due_feeds(LATER)] == [feed.id]
+    assert [f.id for f in store.due_feeds(LATER)] == [avatar.id, posts.id]
 
 
 def test_delay_feeds_until_only_moves_earlier(store: WatchStore) -> None:
@@ -86,12 +87,12 @@ def test_reschedule_profile(store: WatchStore) -> None:
     for f in store.feeds_of(p.id):
         _save(store, f.id, next_check_at="2026-12-23T00:00:00+00:00")
     store.reschedule_profile(p.id, NOW)
-    assert len(store.due_feeds(NOW)) == 2
+    assert len(store.due_feeds(NOW)) == 3
 
 
 def test_save_check_updates_feed(store: WatchStore) -> None:
     p = store.add_profile(ProfileRef("x", "m"), NOW)
-    [feed] = store.feeds_of(p.id)
+    feed, _avatar = store.feeds_of(p.id)
     saved = _save(store, feed.id, failures=2, last_error="boom", last_error_auth=True,
                   error_notified=True, success=False, baseline_done=False)
     assert (saved.failures, saved.last_error, saved.last_error_auth, saved.error_notified) == (2, "boom", True, True)
@@ -209,7 +210,8 @@ def test_recheck_login_only_touches_waiting_feeds_of_the_platform(store: WatchSt
     posts, stories = store.feeds_of(insta.id)
     _save(store, posts.id)
     _save(store, stories.id, needs_login=True, success=False)
-    _save(store, store.feeds_of(x.id)[0].id, needs_login=True, success=False)
+    for feed in store.feeds_of(x.id):
+        _save(store, feed.id, needs_login=True, success=False)
     store.recheck_login("instagram", NOW)
     assert [f.id for f in store.due_feeds(NOW)] == [stories.id]
     _save(store, posts.id, last_error_auth=True, failures=3, success=False)

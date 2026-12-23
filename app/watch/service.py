@@ -6,13 +6,15 @@ import asyncio
 import logging
 import random
 from collections import OrderedDict
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Awaitable, Callable, Literal
 
 from app.config import Settings
 from app.downloader import find_cookie_file
-from app.watch.detect import SUMMARY_THRESHOLD, FeedEntry, classify, next_check_at
+from app.watch.avatar import AVATAR_INTERVAL, same_avatar
+from app.watch.detect import SUMMARY_THRESHOLD, Classified, FeedEntry, classify, next_check_at
 from app.watch.fetch import FeedFetchError, Fetcher, is_rate_limit
 from app.watch.notify import (
     Channel,
@@ -307,11 +309,16 @@ class WatchService:
             logger.exception("Unexpected error checking %s/%s %s", feed.platform, feed.username, feed.kind)
             raise FeedFetchError(str(exc) or exc.__class__.__name__, auth=False) from exc
 
+    def _next_check(self, feed: Feed, now: datetime, failures: int) -> str:
+        if feed.kind == "avatar":  # rarely changes: the same pace after a failure
+            return _iso(next_check_at(now, int(AVATAR_INTERVAL.total_seconds() // 60), 0, self._rand))
+        return _iso(next_check_at(now, self.settings.watch_interval_minutes, failures, self._rand))
+
     def _save_needs_login(self, feed: Feed, now: datetime) -> None:
         self.store.save_check(
             feed.id,
             now=_iso(now),
-            next_check_at=_iso(next_check_at(now, self.settings.watch_interval_minutes, 0, self._rand)),
+            next_check_at=self._next_check(feed, now, 0),
             failures=feed.failures,
             last_error=feed.last_error,
             last_error_auth=feed.last_error_auth,
@@ -326,7 +333,7 @@ class WatchService:
         self.store.save_check(
             feed.id,
             now=_iso(now),
-            next_check_at=_iso(next_check_at(now, self.settings.watch_interval_minutes, 0, self._rand)),
+            next_check_at=self._next_check(feed, now, 0),
             failures=feed.failures,
             last_error=feed.last_error,
             last_error_auth=feed.last_error_auth,
@@ -364,8 +371,8 @@ class WatchService:
         failures = feed.failures + 1
         reason = str(exc)
         alert: Notification | None = None
-        # TikTok often hides stories from visitors: shown in the list, not worth an alert.
-        quiet = (feed.platform, feed.kind) == ("tiktok", "stories")
+        # TikTok often hides stories from visitors: shown in the list, not worth an alert. Nor is a photo.
+        quiet = feed.kind == "avatar" or (feed.platform, feed.kind) == ("tiktok", "stories")
         if not quiet and failures >= FAILURES_BEFORE_ALERT and not feed.error_notified:
             if not exc.auth:
                 if not self._sibling_alerted(feed):
@@ -376,7 +383,7 @@ class WatchService:
         saved = self.store.save_check(
             feed.id,
             now=_iso(now),
-            next_check_at=_iso(next_check_at(now, self.settings.watch_interval_minutes, failures, self._rand)),
+            next_check_at=self._next_check(feed, now, failures),
             failures=failures,
             last_error=reason,
             last_error_auth=exc.auth,
@@ -390,16 +397,25 @@ class WatchService:
         if saved is not None and alert is not None:
             await self._send(alert)
 
+    def _changed_avatar(self, feed: Feed, entries: list[FeedEntry], stamp: str) -> Classified:
+        """Compared with the last photo only, so going back to an older one is a change as well."""
+        last = self.store.last_key(feed.profile_id, "avatar")
+        changed = [replace(e, key=f"{e.key}@{stamp}") for e in entries if last is None or not same_avatar(last, e.key)]
+        return Classified(new=changed, silent=[]) if feed.baseline_done else Classified(new=[], silent=changed)
+
     async def _succeeded(self, feed: Feed, profile: Profile, entries: list[FeedEntry], now: datetime) -> None:
         if not self.platform_on(feed.platform):
             return  # switched off while this check ran
-        result = classify(
-            entries,
-            self.store.known_keys(profile.id, feed.kind),
-            baseline_done=feed.baseline_done,
-            added_at=datetime.fromisoformat(feed.profile_added_at),
-        )
         stamp = _iso(now)
+        if feed.kind == "avatar":
+            result = self._changed_avatar(feed, entries, stamp)
+        else:
+            result = classify(
+                entries,
+                self.store.known_keys(profile.id, feed.kind),
+                baseline_done=feed.baseline_done,
+                added_at=datetime.fromisoformat(feed.profile_added_at),
+            )
         self.store.add_items(profile.id, [_new_item(e) for e in result.silent], "silent", stamp)
         self.store.add_items(
             profile.id, [_new_item(e) for e in result.new], "pending" if self.channels else "logged", stamp
@@ -407,7 +423,7 @@ class WatchService:
         saved = self.store.save_check(
             feed.id,
             now=stamp,
-            next_check_at=_iso(next_check_at(now, self.settings.watch_interval_minutes, 0, self._rand)),
+            next_check_at=self._next_check(feed, now, 0),
             failures=0,
             last_error=None,
             last_error_auth=False,

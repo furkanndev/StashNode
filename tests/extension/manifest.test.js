@@ -64,10 +64,6 @@ test("the Instagram media watcher runs inside the page, from the start", () => {
   assert.equal(button.world, undefined); // the button needs the extension's own APIs
 });
 
-test("version is 0.16.0", () => {
-  assert.equal(json("manifest.json").version, "0.16.0");
-});
-
 test("the settings page has the desktop notification switch", () => {
   const page = read("options.html");
   assert.match(page, /id="watchNotify"/);

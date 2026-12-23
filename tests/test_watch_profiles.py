@@ -33,8 +33,8 @@ def test_parse_profile_url_rejects(raw: str) -> None:
 
 def test_feed_tables() -> None:
     assert feeds_for("instagram") == ("posts", "stories")
-    assert feeds_for("x") == ("posts",)
-    assert feeds_for("tiktok") == ("posts", "stories")
+    assert feeds_for("x") == ("posts", "avatar")
+    assert feeds_for("tiktok") == ("posts", "stories", "avatar")
     assert feed_requires_cookie("instagram", "stories")
     assert not feed_requires_cookie("x", "posts")
     assert not feed_requires_cookie("instagram", "posts")
@@ -48,7 +48,7 @@ def test_feed_tables() -> None:
 
 
 def test_youtube_names_and_links() -> None:
-    assert feeds_for("youtube") == ("posts",) and not feed_requires_cookie("youtube", "posts")
+    assert feeds_for("youtube") == ("posts", "avatar") and not feed_requires_cookie("youtube", "posts")
     assert profile_url("youtube", "nasa") == "https://www.youtube.com/@nasa"
     assert profile_url("youtube", "ünlü") == "https://www.youtube.com/@%C3%BCnl%C3%BC"
     assert profile_url("youtube", "channel/UCLA_DiR1FfKNvjuUpBHmylQ").endswith("/channel/UCLA_DiR1FfKNvjuUpBHmylQ")

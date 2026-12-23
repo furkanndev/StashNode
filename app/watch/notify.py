@@ -189,6 +189,8 @@ def _name(profile: Profile) -> str:
 
 def _title(profile: Profile, kind: FeedKind) -> str:
     label = PLATFORM_LABEL[profile.platform]
+    if kind == "avatar":
+        return f"{_name(profile)} · {label}"
     if profile.platform == "instagram":
         return f"{_name(profile)} · {label} {'story' if kind == 'stories' else 'post'}"
     if kind == "stories":
@@ -197,7 +199,9 @@ def _title(profile: Profile, kind: FeedKind) -> str:
 
 
 def item_notification(profile: Profile, item: Item) -> Notification:
-    if item.kind == "stories":
+    if item.kind == "avatar":
+        body = "Profil fotoğrafı değişti"
+    elif item.kind == "stories":
         body = "Yeni story"
     elif item.caption and item.caption.strip():
         caption = item.caption.strip()
@@ -213,7 +217,7 @@ def item_notification(profile: Profile, item: Item) -> Notification:
 
 
 def summary_notification(profile: Profile, kind: FeedKind, count: int) -> Notification:
-    noun = "story" if kind == "stories" else "post"
+    noun = {"stories": "story", "avatar": "profil fotoğrafı"}.get(kind, "post")
     return Notification(
         title=f"{_name(profile)} · {PLATFORM_LABEL[profile.platform]}",
         body=f"{count} yeni {noun}",

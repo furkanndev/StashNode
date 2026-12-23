@@ -5,8 +5,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-# Sürüm elle artırılır; build numarası git commit sayısıdır.
-VERSION = "1.6.1"
+# Sürüm elle artırılır; extension/manifest.json ve Dockerfile aynı numarayı taşır (tests/test_version.py). Build numarası git commit sayısıdır.
+VERSION = "1.7.0"
 
 _BUILD_FILE = Path(__file__).resolve().parent / "BUILD"
 

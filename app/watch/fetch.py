@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 import re
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 import gallery_dl.config
 import gallery_dl.extractor
@@ -20,6 +21,7 @@ from app.downloader import (
     _invalidate_gdl_memory_cache_if_needed,
     looks_like_auth_error,
 )
+from app.watch.avatar import avatar_entry, youtube_avatar_url
 from app.watch.detect import FETCH_LIMIT, FeedEntry, FeedFetchError, as_utc
 from app.watch.profiles import FeedKind, Platform, feed_source_url
 from app.watch.youtube import fetch_youtube
@@ -169,15 +171,11 @@ class _ListJob(gallery_dl.job.Job):
         pass
 
 
-def fetch_feed(
-    platform: Platform, username: str, kind: FeedKind, cookie_file: Path | None, *, cache_path: Path
-) -> list[FeedEntry]:
-    url = feed_source_url(platform, username, kind)
-    collected: list[dict[str, Any]] = []
-    collected_urls: list[str] = []
+@contextmanager
+def _gallery_dl(platform: Platform, cookie_file: Path | None, cache_path: Path) -> Iterator[_ScopedLogCapture]:
+    """gallery-dl to ourselves, set up for a quick look; gives what it logs."""
     capture = _ScopedLogCapture()
     loggers = [logging.getLogger(name) for name in _GDL_LOGGERS]
-
     with _GALLERY_DL_LOCK:
         gallery_dl.util.FLAGS.clear()
         gallery_dl.config.clear()
@@ -201,49 +199,90 @@ def fetch_feed(
                 gallery_dl.config.set(("extractor",), "cookies", str(cookie_file))
             for log_obj in loggers:
                 log_obj.addHandler(capture)
-
-            extr = gallery_dl.extractor.find(url)
-            if extr is None:
-                raise FeedFetchError(f"Desteklenmeyen akış: {url}", auth=False)
-            if platform == "tiktok":
-                # TikTok's extractor opens every post page (often refused); the list alone has the ids.
-                try:
-                    extr.initialize()
-                    urls = [str(url) for url in extr.posts()]
-                except Exception as exc:
-                    error = classify_messages(
-                        platform, kind, [*capture.messages, str(exc) or exc.__class__.__name__],
-                        used_cookie=cookie_file is not None,
-                    )
-                    if error is not None:
-                        raise error from exc
-                    urls = []
-                collected_urls = urls
-                status = 0
-            else:
-                status = int(_ListJob(extr, collected).run() or 0)
+            yield capture
         finally:
             for log_obj in loggers:
                 log_obj.removeHandler(capture)
             gallery_dl.util.FLAGS.clear()
             gallery_dl.config.clear()
 
+
+def _extractor(url: str) -> Any:
+    extr = gallery_dl.extractor.find(url)
+    if extr is None:
+        raise FeedFetchError(f"Desteklenmeyen akış: {url}", auth=False)
+    return extr
+
+
+def fetch_feed(
+    platform: Platform, username: str, kind: FeedKind, cookie_file: Path | None, *, cache_path: Path
+) -> list[FeedEntry]:
+    collected: list[dict[str, Any]] = []
+    collected_urls: list[str] = []
+
+    with _gallery_dl(platform, cookie_file, cache_path) as capture:
+        extr = _extractor(feed_source_url(platform, username, kind))
+        if platform == "tiktok":
+            # TikTok's extractor opens every post page (often refused); the list alone has the ids.
+            try:
+                extr.initialize()
+                urls = [str(url) for url in extr.posts()]
+            except Exception as exc:
+                error = classify_messages(
+                    platform, kind, [*capture.messages, str(exc) or exc.__class__.__name__],
+                    used_cookie=cookie_file is not None,
+                )
+                if error is not None:
+                    raise error from exc
+                urls = []
+            collected_urls = urls
+            status = 0
+        else:
+            status = int(_ListJob(extr, collected).run() or 0)
+
     if platform == "tiktok":
         entries = tiktok_entries_from_urls(username, kind, collected_urls)
     else:
         entries = entries_from_kwdicts(platform, username, kind, collected)
-    if not entries and (status or capture.messages):
-        messages = capture.messages or [f"gallery-dl durum kodu {status}"]
-        error = classify_messages(platform, kind, messages, used_cookie=cookie_file is not None)
-        if error is not None:
-            raise error
+    if not entries:
+        _raise_failure(platform, kind, status, capture.messages, used_cookie=cookie_file is not None)
     return entries
+
+
+def _raise_failure(platform: Platform, kind: FeedKind, status: int, messages: list[str], *, used_cookie: bool) -> None:
+    """A run that listed nothing: an error, unless it only says there is nothing."""
+    if not status and not messages:
+        return
+    error = classify_messages(
+        platform, kind, messages or [f"gallery-dl durum kodu {status}"], used_cookie=used_cookie
+    )
+    if error is not None:
+        raise error
+
+
+def list_avatar(platform: Platform, username: str, *, cache_path: Path) -> list[str]:
+    """Address of the profile photo; none for an X account that never set one."""
+    collected: list[dict[str, Any]] = []
+    with _gallery_dl(platform, None, cache_path) as capture:
+        status = int(_ListJob(_extractor(feed_source_url(platform, username, "avatar")), collected).run() or 0)
+    urls = [kw["_url"] for kw in collected if "_url" in kw]
+    if not urls:
+        _raise_failure(platform, "avatar", status, capture.messages, used_cookie=False)
+        if platform != "x":  # everywhere else even an account without a photo shows one
+            raise FeedFetchError("Profil fotoğrafı bulunamadı", auth=False)
+    return urls[:1]
 
 
 def make_fetcher(cache_path: Path) -> Fetcher:
     channel_ids: dict[str, str] = {}
 
     def fetch(platform: Platform, username: str, kind: FeedKind, cookie_file: Path | None) -> list[FeedEntry]:
+        if kind == "avatar":
+            if platform == "youtube":
+                urls = [youtube_avatar_url(username)]
+            else:
+                urls = list_avatar(platform, username, cache_path=cache_path)
+            return [avatar_entry(platform, username, url) for url in urls]
         if platform == "youtube":
             return fetch_youtube(username, channel_ids=channel_ids)
         return fetch_feed(platform, username, kind, cookie_file, cache_path=cache_path)

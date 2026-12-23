@@ -12,6 +12,7 @@
     const t = (key) => chrome.i18n.getMessage(key);
     const $ = (role) => root.querySelector(`[data-watch="${role}"]`);
     const PLATFORMS = { instagram: "Instagram", x: "X", tiktok: "TikTok", youtube: "YouTube" };
+    const KINDS = { posts: "watchPosts", stories: "watchStories", avatar: "watchAvatar" };
     const STATUS = { ok: "watchOk", off: "watchOff", login_required: "watchLoginRequired", error: "watchFailing", waiting: "watchWaiting", paused: "watchPaused" };
     let settings = null;
     let timer = null;
@@ -105,7 +106,7 @@
       for (const feed of profile.feeds) {
         const line = document.createElement("div");
         line.className = feed.status === "ok" ? "ok" : feed.status === "error" || feed.status === "login_required" ? "bad" : "muted";
-        line.textContent = `${t(feed.kind === "stories" ? "watchStories" : "watchPosts")}: ${t(STATUS[feed.status] || "watchWaiting")}`;
+        line.textContent = `${t(KINDS[feed.kind] || "watchPosts")}: ${t(STATUS[feed.status] || "watchWaiting")}`;
         item.append(line);
       }
       if (profile.last_item) {

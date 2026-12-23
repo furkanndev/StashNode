@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "StashNode",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "__MSG_description__",
   "default_locale": "tr",
   "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
@@ -10,7 +10,7 @@
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background.js",
-    "scripts": ["lib/api.js", "lib/tracker.js", "lib/profile-link.js", "lib/watch-notify.js", "background.js"]
+    "scripts": ["lib/api.js", "lib/tracker.js", "lib/youtube-options.js", "lib/profile-link.js", "lib/watch-notify.js", "background.js"]
   },
   "browser_specific_settings": {
     "gecko": {
@@ -34,7 +34,7 @@
     },
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["lib/sites.js", "lib/youtube-link.js", "content/button.js", "content/youtube.js", "lib/profile-link.js", "content/watch-button.js"],
+      "js": ["lib/sites.js", "lib/api.js", "lib/youtube-options.js", "lib/youtube-link.js", "content/button.js", "content/youtube.js", "lib/profile-link.js", "content/watch-button.js"],
       "css": ["content/button.css", "content/watch-button.css"]
     },
     {

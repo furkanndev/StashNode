@@ -1,13 +1,15 @@
 // Background: the only part of the extension that talks to the server. A service worker in
 // Chromium; Firefox runs the files listed in the manifest as a page instead.
 if (typeof importScripts === "function") {
-  importScripts("lib/api.js", "lib/tracker.js", "lib/profile-link.js", "lib/watch-notify.js");
+  importScripts("lib/api.js", "lib/tracker.js", "lib/youtube-options.js", "lib/profile-link.js", "lib/watch-notify.js");
 }
 
 const ALARM = "stashnode-poll";
 const WATCH_ALARM = "stashnode-watch";
 const WATCH_CACHE_MS = 30000;
 const WATCH_LINKS_KEPT = 50;
+// One thing of a YouTube video, whatever the settings save.
+const YOUTUBE_MENU = { mp3: "menuMp3", subtitles: "menuSubtitles", thumbnail: "menuCover" };
 const t = (key) => chrome.i18n.getMessage(key);
 
 function notify(message) {
@@ -30,6 +32,17 @@ const store = {
 // Answers true only for a download seen to complete: the server then deletes its copy. False
 // when it was cancelled, here or in the browser's own window, or vanished from the list.
 async function download({ url, filename, headers }, onProgress, onStart) {
+  // Firefox refuses data: addresses here; Chromium's worker cannot make blob: ones.
+  const blob = url.startsWith("data:") && URL.createObjectURL ? await (await fetch(url)).blob() : null;
+  const source = blob ? URL.createObjectURL(blob) : url;
+  try {
+    return await downloadFrom(source, { filename, headers }, onProgress, onStart);
+  } finally {
+    if (blob) URL.revokeObjectURL(source);
+  }
+}
+
+async function downloadFrom(url, { filename, headers }, onProgress, onStart) {
   const id = await chrome.downloads.download({
     url,
     filename,
@@ -84,9 +97,23 @@ async function poll() {
   }
 }
 
-async function submit(url, tabId, want) {
+async function youtubeOptions() {
+  const { youtube } = await chrome.storage.local.get("youtube");
+  return StashYouTubeOptions.readOptions(youtube, chrome.i18n.getUILanguage());
+}
+
+// A download as the settings say: a YouTube video can bring its subtitles and cover along.
+// `want` is what the page's button named; the menu names nothing.
+async function submitAsSet(url, tabId, want) {
+  if (!url || !StashYouTubeOptions.isYouTube(url)) return submit(url, tabId, [want]);
+  const [main, ...more] = StashYouTubeOptions.wantsFor(await youtubeOptions());
+  return submit(url, tabId, [want === undefined ? main : want, ...more]);
+}
+
+async function submit(url, tabId, wants) {
   if (!url) return;
-  await tracker.submit(url, tabId, want);
+  // The rest is not asked for when one is refused, or the same error would come up each time.
+  for (const want of wants) if (!(await tracker.submit(url, tabId, want ?? undefined))) break;
   // Set before polling: a hanging request must not leave the job without a wake-up.
   chrome.alarms.create(ALARM, { periodInMinutes: 0.5 });
   await poll();
@@ -230,7 +257,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     watchToggle(message.url, message.watched).then(sendResponse);
     return true;
   }
-  if (message?.type === "download") submit(message.url, sender.tab?.id, message.want);
+  if (message?.type === "download") submitAsSet(message.url, sender.tab?.id, message.want);
   // Files the page found itself (Instagram stories): saved here, the server is not involved.
   if (message?.type === "save") {
     tracker.saveHere(message.url, sender.tab?.id, message.want, message.files, message.detail);
@@ -242,12 +269,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 chrome.runtime.onInstalled.addListener(async () => {
   chrome.contextMenus.create({ id: "stashnode", title: t("menuDownload"), contexts: ["link", "page"] });
+  for (const [kind, title] of Object.entries(YOUTUBE_MENU)) {
+    chrome.contextMenus.create({
+      id: `youtube-${kind}`,
+      title: t(title),
+      contexts: ["link", "page"],
+      documentUrlPatterns: ["https://www.youtube.com/*"],
+    });
+  }
   await ensureWatchAlarm();
   await pollWatchOnce();
 });
 
-chrome.contextMenus.onClicked.addListener((info, tab) => submit(info.linkUrl || info.pageUrl, tab?.id));
-
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  const url = info.linkUrl || info.pageUrl;
+  const kind = /^youtube-(.+)$/.exec(info.menuItemId)?.[1];
+  if (!kind) return submitAsSet(url, tab?.id);
+  return submit(url, tab?.id, [StashYouTubeOptions.wantFor(kind, await youtubeOptions())]);
+});
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) return poll();

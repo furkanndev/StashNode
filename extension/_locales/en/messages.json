@@ -300,5 +300,56 @@
   },
   "notifySignOut": {
     "message": "Sign out"
+  },
+  "menuMp3": {
+    "message": "Download the sound (MP3)"
+  },
+  "menuSubtitles": {
+    "message": "Download the subtitles (SRT)"
+  },
+  "menuCover": {
+    "message": "Download the cover photo"
+  },
+  "btnScene": {
+    "message": "Take a screenshot of this scene"
+  },
+  "errOldServer": {
+    "message": "The StashNode server needs an update for this (1.6.0 or newer)."
+  },
+  "errSubtitles": {
+    "message": "The subtitles could not be downloaded."
+  },
+  "errCover": {
+    "message": "The cover photo could not be downloaded."
+  },
+  "errScene": {
+    "message": "This scene could not be captured."
+  },
+  "ytSave": {
+    "message": "What to save"
+  },
+  "ytVideo": {
+    "message": "Video"
+  },
+  "ytMp3": {
+    "message": "Sound only (MP3)"
+  },
+  "ytQuality": {
+    "message": "MP3 quality"
+  },
+  "ytSubtitles": {
+    "message": "Also save the subtitles (SRT)"
+  },
+  "ytLanguage": {
+    "message": "Subtitle language"
+  },
+  "ytCover": {
+    "message": "Also save the cover photo"
+  },
+  "ytScene": {
+    "message": "Screenshot button on the video"
+  },
+  "ytHint": {
+    "message": "The download button on YouTube saves these. For a one-off MP3, subtitles or cover, right-click the video's link. For a screenshot, pause at the scene and press the camera button."
   }
 }

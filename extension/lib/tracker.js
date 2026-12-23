@@ -6,7 +6,7 @@
   const UNREACHABLE_MS = 24 * 60 * 60 * 1000;
 
   const keyOf = ({ url, want }) =>
-    want ? `${url} ${want.mediaId ?? want.asset ?? `${want.video ? "video" : "item"} ${want.index}`}` : url;
+    want ? `${url} ${want.mediaId ?? want.asset ?? want.format ?? `${want.video ? "video" : "item"} ${want.index}`}` : url;
   const isVideo = (path) => /\.(mp4|gif)$/i.test(path ?? ""); // X's "GIFs" are videos on the page
 
   // Indexes of the files to save. A slide that cannot be matched means the whole post.
@@ -26,19 +26,13 @@
   }
 
   // The server names files by date, uploader and id; a YouTube video is wanted under its title.
-  // The browser refuses a download whose name has any of the characters removed here.
-  function saveName(path, { platform, title }) {
+  // Subtitles also carry their language, which is how players find them.
+  function saveName(path, { platform, title, format }) {
     const name = path.split("/").pop();
-    if (platform !== "youtube") return name;
-    const trim = (text) => text.replace(/^[. ]+|[. ]+$/g, "");
-    const clean = (title ?? "")
-      .replace(/[\\/:*?"<>|~]/g, " ")
-      .replace(/\s+/g, " ")
-      .replace(/\p{C}/gu, "");
-    const stem = trim([...trim(clean)].slice(0, 120).join("")); // by code point, so an emoji stays whole
+    const stem = platform === "youtube" ? api.fileStem(title) : "";
     if (!stem) return name;
-    const reserved = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(stem);
-    return `${reserved ? "_" : ""}${stem}${name.slice(name.lastIndexOf("."))}`;
+    const language = /^subtitles:(.+)$/.exec(format ?? "")?.[1];
+    return `${stem}${language ? `.${language}` : ""}${name.slice(name.lastIndexOf("."))}`;
   }
 
   function createTracker({ fetch, store, download, transfer, report, now }) {
@@ -66,6 +60,10 @@
     }
     const fail = (job, errorKey, detail) => tell(job, "error", errorKey, detail);
 
+    // Saved beside the video or alone: the message says which part is missing.
+    const failedKey = ({ want }) =>
+      ({ subtitles: "errSubtitles", thumbnail: "errCover" })[want?.format?.split(":")[0]] ?? "errFailed";
+
     // stage: "server" while the server fetches the media, "browser" while it is saved here.
     function advance(job, stage, percent) {
       const now = `${stage} ${percent}`;
@@ -81,6 +79,7 @@
       });
     }
 
+    // Answers true when the server took a new download.
     async function submit(url, tabId, want = null) {
       const job = { url, tabId, want };
       const key = keyOf(job);
@@ -88,7 +87,7 @@
       if (busy.has(key)) return tell(job, "downloading");
       busy.add(key);
       try {
-        await send(job);
+        return (await send(job)) === true;
       } finally {
         busy.delete(key);
       }
@@ -105,12 +104,18 @@
 
       let response;
       let body;
+      const format = job.want?.format;
       try {
+        // A server from before the formats ignores the name and would send the video.
+        if (format) {
+          const health = await request(settings, "/health").then((answer) => answer.json());
+          if (!health.youtube_formats?.includes(format.split(":")[0])) return fail(job, "errOldServer");
+        }
         response = await request(settings, "/download", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           // The file is wanted on this computer: the server only borrows the space.
-          body: JSON.stringify({ url, temporary: true }),
+          body: JSON.stringify({ url, temporary: true, ...(format && { format }) }),
         });
         body = await response.json().catch(() => ({}));
       } catch {
@@ -124,6 +129,7 @@
         pending[`${body.job_id} ${keyOf(job)}`] = { ...job, jobId: body.job_id, startedAt: now() };
       });
       tell(job, "downloading");
+      return true;
     }
 
     const drop = (key) => updatePending((pending) => delete pending[key]);
@@ -232,7 +238,9 @@
       const save = saves.get(key);
       if (save) return save.paused ? controlSave(job, save, "resume") : tell(job, "downloading");
       if (busy.has(key)) return tell(job, "downloading");
-      if (!Array.isArray(files) || !files.length) return fail(job, "errStory", detail);
+      if (!Array.isArray(files) || !files.length) {
+        return fail(job, want?.asset?.startsWith("scene ") ? "errScene" : "errStory", detail);
+      }
 
       const fresh = { jobId: null, id: null, percent: null, paused: false, cancelled: false };
       busy.add(key);
@@ -256,7 +264,7 @@
 
       if (response?.status === 401 || response?.status === 404 || body.status === "failed") {
         await drop(key);
-        return fail(job, response.status === 401 ? "errAuth" : "errFailed", body.error_message);
+        return fail(job, response.status === 401 ? "errAuth" : failedKey(job), body.error_message);
       }
       // Paused on the server from elsewhere: treat it like a pause asked for here.
       if (body.status === "paused") {

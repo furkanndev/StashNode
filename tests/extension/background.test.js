@@ -8,18 +8,19 @@ const source = fs.readFileSync(path.join(__dirname, "../../extension/background.
 
 const StashApi = require("../../extension/lib/api.js");
 const StashProfileLink = require("../../extension/lib/profile-link.js");
+const StashYouTubeOptions = require("../../extension/lib/youtube-options.js");
 const StashWatchNotify = require("../../extension/lib/watch-notify.js");
 
 // Runs background.js against a stand-in browser and returns the listeners it registered.
 // `storage` survives between loads, like the real one when the worker restarts.
-function load({ storage = {}, fetch = async () => { throw new Error("offline"); } } = {}) {
+function load({ refuse = false, URL = globalThis.URL, storage = {}, fetch = async () => { throw new Error("offline"); } } = {}) {
   const listeners = {};
-  const calls = { options: 0, submitted: [], saved: [], shown: [], cleared: [], tabs: [], alarms: [], fetched: [] };
+  const calls = { options: 0, submitted: [], wants: [], menus: [], saved: [], shown: [], cleared: [], tabs: [], alarms: [], fetched: [] };
   const event = (name) => ({ addListener: (listener) => (listeners[name] = listener) });
   const chrome = {
-    i18n: { getMessage: (key, subs) => (subs ? `${key}:${subs.join(",")}` : key) },
+    i18n: { getUILanguage: () => "tr", getMessage: (key, subs) => (subs ? `${key}:${subs.join(",")}` : key) },
     runtime: { onMessage: event("message"), onInstalled: event("installed"), onStartup: event("startup"), openOptionsPage: () => calls.options++ },
-    contextMenus: { onClicked: event("menu"), create() {} },
+    contextMenus: { onClicked: event("menu"), create: (item) => calls.menus.push(item) },
     action: { onClicked: event("icon") },
     alarms: { onAlarm: event("alarm"), create: (name, info) => calls.alarms.push([name, info]), clear() {}, get: async () => undefined },
     storage: {
@@ -47,15 +48,19 @@ function load({ storage = {}, fetch = async () => { throw new Error("offline"); 
     createTracker: (given) => {
       deps = given;
       return {
-        submit: async (url) => calls.submitted.push(url),
+        submit: async (url, tabId, want) => {
+          calls.submitted.push(url);
+          calls.wants.push(want?.format ?? null);
+          return !refuse;
+        },
         saveHere: (...args) => calls.saved.push(args),
         pollOnce: async () => 0,
       };
     },
   };
   vm.runInNewContext(source, {
-    chrome, StashTracker, StashApi, StashProfileLink, StashWatchNotify,
-    setTimeout, clearTimeout, AbortSignal, fetch: recordingFetch,
+    chrome, StashTracker, StashApi, StashProfileLink, StashWatchNotify, StashYouTubeOptions,
+    URL, setTimeout, clearTimeout, AbortSignal, fetch: recordingFetch,
   });
   return { listeners, calls, deps, chrome, storage };
 }
@@ -293,4 +298,52 @@ test("a real toggle tells other tabs, and a change from the popup drops the cach
   listeners.storage({ watchChanged: { newValue: Date.now() } }, "local");
   assert.equal((await ask(listeners, { type: "watch-status", url: "https://x.com/m" })).watched, false);
   assert.equal(calls.fetched.length, before + 1);
+});
+
+const VIDEO = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+const YOUTUBE = { youtube: { save: "mp3", quality: "320", subtitles: true, language: "tr", cover: true } };
+
+test("the youtube button also saves what the settings add", async () => {
+  const { listeners, calls } = load({ storage: structuredClone(YOUTUBE) });
+  await listeners.message({ type: "download", url: VIDEO, want: { format: "mp3:320" } }, { tab: { id: 1 } });
+  await settle();
+  assert.deepEqual(calls.wants, ["mp3:320", "subtitles:tr", "thumbnail"]);
+});
+
+test("nothing more is asked for when the first download is refused", async () => {
+  const { listeners, calls } = load({ refuse: true, storage: structuredClone(YOUTUBE) });
+  await listeners.menu({ menuItemId: "stashnode", pageUrl: VIDEO }, { id: 1 });
+  assert.deepEqual(calls.wants, ["mp3:320"]);
+});
+
+test("other sites do not follow the youtube settings", async () => {
+  const { listeners, calls } = load({ storage: structuredClone(YOUTUBE) });
+  await listeners.menu({ menuItemId: "stashnode", pageUrl: "https://x.com/nasa/status/1" }, { id: 1 });
+  assert.deepEqual(calls.wants, [null]);
+});
+
+test("the right-click menu saves one thing of a youtube video", async () => {
+  const { listeners, calls } = load({ storage: { youtube: { language: "de" } } });
+  await listeners.installed({});
+  const extra = calls.menus.filter((item) => item.id !== "stashnode");
+  assert.deepEqual(extra.map((item) => item.id), ["youtube-mp3", "youtube-subtitles", "youtube-thumbnail"]);
+  for (const item of extra) assert.deepEqual([...item.documentUrlPatterns], ["https://www.youtube.com/*"]);
+  for (const item of extra) await listeners.menu({ menuItemId: item.id, linkUrl: VIDEO }, { id: 1 });
+  assert.deepEqual(calls.wants, ["mp3:192", "subtitles:de", "thumbnail"]);
+});
+
+// Firefox refuses data: addresses in downloads; Chromium's worker cannot make blob: ones.
+test("a captured scene is saved in both browsers", async () => {
+  const saved = async (URL) => {
+    const { deps, chrome } = load({ URL, fetch: async () => ({ blob: async () => "blob" }) });
+    const used = [];
+    chrome.downloads.download = async (item) => used.push(item.url);
+    chrome.downloads.search = async () => [{ state: "complete" }];
+    await deps.download({ url: "data:image/png;base64,AA", filename: "f", headers: {} });
+    return used;
+  };
+  assert.deepEqual(await saved({}), ["data:image/png;base64,AA"]);
+  const freed = [];
+  assert.deepEqual(await saved({ createObjectURL: (blob) => `blob:${blob}`, revokeObjectURL: (url) => freed.push(url) }), ["blob:blob"]);
+  assert.deepEqual(freed, ["blob:blob"]);
 });

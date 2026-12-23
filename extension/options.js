@@ -24,6 +24,37 @@ watchNotify.addEventListener("change", async () => {
   if (watchNotify.checked) await chrome.storage.local.remove("watchCursor");
 });
 
+// What the download button saves from YouTube. Open YouTube tabs follow at once.
+const yt = (name) => document.getElementById(`yt${name}`);
+const languageNames = new Intl.DisplayNames([chrome.i18n.getUILanguage()], { type: "language" });
+yt("Quality").append(...StashYouTubeOptions.QUALITIES.map((quality) => new Option(`${quality} kbps`, quality)));
+yt("Language").append(...StashYouTubeOptions.LANGUAGES.map((language) => new Option(languageNames.of(language), language)));
+
+function drawYouTube(stored) {
+  const options = StashYouTubeOptions.readOptions(stored, chrome.i18n.getUILanguage());
+  yt("Save").value = options.save;
+  yt("Quality").value = options.quality;
+  yt("Subtitles").checked = options.subtitles;
+  yt("Language").value = options.language;
+  yt("Cover").checked = options.cover;
+  yt("Scene").checked = options.scene;
+  yt("QualityRow").hidden = options.save !== "mp3";
+  yt("LanguageRow").hidden = !options.subtitles;
+}
+chrome.storage.local.get("youtube").then(({ youtube }) => drawYouTube(youtube));
+document.getElementById("downloadMore").addEventListener("change", () => {
+  const youtube = {
+    save: yt("Save").value,
+    quality: yt("Quality").value,
+    subtitles: yt("Subtitles").checked,
+    language: yt("Language").value,
+    cover: yt("Cover").checked,
+    scene: yt("Scene").checked,
+  };
+  drawYouTube(youtube);
+  return chrome.storage.local.set({ youtube });
+});
+
 // Asks for access to this one server (must run inside a click), then saves.
 async function save() {
   const serverUrl = StashApi.normalizeServerUrl(server.value);
@@ -56,7 +87,10 @@ document.getElementById("test").addEventListener("click", async () => {
   }
 });
 
-// The Download and Watch pages, the same as in the toolbar popup. The notification settings
-// belong to watching, so they are part of the Watch page.
-StashPanel.startPanel(document.getElementById("panel"), { watch: [document.getElementById("watchMore")] });
+// The Download and Watch pages, the same as in the toolbar popup. What a YouTube
+// download saves is part of the Download page, the notification settings of the Watch page.
+StashPanel.startPanel(document.getElementById("panel"), {
+  download: [document.getElementById("downloadMore")],
+  watch: [document.getElementById("watchMore")],
+});
 StashNotifySettings.startNotifySettings();

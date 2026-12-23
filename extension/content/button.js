@@ -2,7 +2,8 @@
 // which returns { url, want } (want names one slide of a post) or null, and may say which
 // elements count as media. A target may also carry files(), when the page itself knows the
 // files to save: { files: [{ url, name }], detail } (detail: why there are none). Those are
-// saved without the server.
+// saved without the server. scene(), with the same answer, captures what a video shows now and
+// gets a small button of its own.
 (() => {
   const MIN_SIZE = 200;
   const IDLE_MS = 2500; // a still pointer means the post is being watched
@@ -14,6 +15,7 @@
     pause: "M9 6v12M15 6v12",
     play: "M8 5.5v13l11-6.5z",
     stop: "M7 7l10 10M17 7L7 17",
+    camera: "M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 10a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4",
   };
   const ringColor = (percent) => (percent < 34 ? "#ff8a3d" : percent < 67 ? "#f2c94c" : "#4cc46c");
 
@@ -41,18 +43,23 @@
     };
     const button = make("stashnode-button");
     const stop = make("stashnode-stop"); // shown beside the ring
+    const camera = make("stashnode-camera"); // below the button, where a scene can be captured
     const text = document.createElement("span");
     button.append(icon("download"), icon("pause"), icon("play"), text);
     stop.append(icon("stop"));
-    const ours = (element) => element === button || element === stop;
-    const hide = () => (button.hidden = stop.hidden = true);
+    const flash = document.createElement("span");
+    camera.append(icon("camera"), flash);
+    camera.title = t("btnScene");
+    camera.setAttribute("aria-label", t("btnScene"));
+    const ours = (element) => element === button || element === stop || element === camera;
+    const hide = () => (button.hidden = stop.hidden = camera.hidden = true);
 
     const states = new Map(); // target key -> { state: "downloading" | "paused" | "done" | "error", progress }
     const percentText = new Intl.NumberFormat(chrome.i18n.getUILanguage(), { style: "percent" });
     const labels = { downloading: "btnDownloading", paused: "btnResume", done: "btnDone", error: "btnError" };
     const working = (state) => state === "downloading" || state === "paused";
     // Field by field: a want that went through chrome.storage comes back with its keys reordered.
-    const keyOf = ({ url, want }) => JSON.stringify([url, want?.mediaId, want?.video, want?.index, want?.asset]);
+    const keyOf = ({ url, want }) => JSON.stringify([url, want?.mediaId, want?.video, want?.index, want?.asset, want?.format]);
     let target = null;
     let key = null;
 
@@ -75,7 +82,7 @@
     function restAfter() {
       clearTimeout(idle);
       idle = setTimeout(() => {
-        if (button.matches(":hover") || stop.matches(":hover")) restAfter();
+        if ([button, stop, camera].some((element) => element.matches(":hover"))) restAfter();
         else if (states.get(key)?.state !== "downloading") hide();
       }, IDLE_MS);
     }
@@ -180,6 +187,7 @@
       key = target ? keyOf(target) : null;
       if (!target) return hide();
       button.hidden = false;
+      camera.hidden = !target.scene;
       render();
       restAfter();
       const box = media.getBoundingClientRect();
@@ -190,6 +198,8 @@
       button.style.right = `${right}px`;
       stop.style.top = `${top + 10}px`;
       stop.style.right = `${right + 50}px`;
+      camera.style.top = `${top + 52}px`;
+      camera.style.right = `${right + 6}px`;
     }
 
     let pointer = null;
@@ -225,7 +235,8 @@
           const shown = key;
           place(event.clientX, event.clientY);
           if (key !== shown) return;
-          press(pressed === stop);
+          if (pressed === camera) captureScene();
+          else press(pressed === stop);
         },
         true,
       );
@@ -244,6 +255,24 @@
       else chrome.runtime.sendMessage({ type: "download", url, want });
     }
 
+    let scene = null; // the capture being saved: { key, timer }
+
+    function showScene(state) {
+      camera.dataset.state = state;
+      flash.textContent = { done: "✓", error: "✕" }[state] ?? "";
+    }
+
+    function captureScene() {
+      if (!target.scene) return; // the video went away under a resting pointer
+      const { url, scene: capture } = target;
+      const want = { asset: `scene ${Date.now()}` };
+      clearTimeout(scene?.timer);
+      scene = { key: keyOf({ url, want }), timer: null };
+      showScene("");
+      restAfter();
+      chrome.runtime.sendMessage({ type: "save", url, want, ...found(capture) });
+    }
+
     // A page that cannot tell its files sends none: the background reports it.
     function found(files) {
       try {
@@ -256,6 +285,12 @@
 
     chrome.runtime.onMessage.addListener((message) => {
       if (message?.type !== "state") return;
+      if (scene?.key === keyOf(message)) {
+        if (message.state !== "done" && message.state !== "error") return;
+        showScene(message.state);
+        scene.timer = setTimeout(() => showScene(""), DONE_MS);
+        return;
+      }
       if (message.state === "cancelled") {
         states.delete(keyOf(message));
       } else {

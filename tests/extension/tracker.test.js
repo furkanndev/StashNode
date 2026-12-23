@@ -12,10 +12,11 @@ function reply(status, body) {
 // A fake server and browser; `server.job` is what GET /jobs/{id} answers.
 function setup({ settings = { serverUrl: "https://h:1", apiKey: "k" } } = {}) {
   const env = { requests: [], downloads: [], reports: [], pending: {}, time: 0 };
-  env.server = { post: () => reply(202, { job_id: 5 }), job: () => reply(200, DONE) };
+  env.server = { post: () => reply(202, { job_id: 5 }), job: () => reply(200, DONE), health: () => reply(200, { youtube_formats: ["video", "mp3", "subtitles", "thumbnail"] }) };
   env.deps = {
     fetch: async (url, init = {}) => {
       env.requests.push({ url, init });
+      if (url.endsWith("/health")) return env.server.health();
       return init.method === "POST" ? env.server.post() : env.server.job();
     },
     store: {
@@ -622,4 +623,55 @@ test("the reason a story was not found is passed on", async () => {
   const env = setup();
   await env.tracker.saveHere(STORY, 3, null, [], "kept 0, this story 0, video blob, photo none");
   assert.deepEqual(env.errors().map((r) => r.detail), ["kept 0, this story 0, video blob, photo none"]);
+});
+
+const VIDEO = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+
+test("a youtube format is asked for by name, and each is its own download", async () => {
+  const env = setup();
+  assert.equal(await env.tracker.submit(VIDEO, 3), true);
+  env.server.post = () => reply(202, { job_id: 6 });
+  assert.equal(await env.tracker.submit(VIDEO, 3, { format: "mp3:192" }), true);
+  const sent = env.requests.filter((r) => r.init.method === "POST").map((r) => JSON.parse(r.init.body));
+  assert.deepEqual(sent, [{ url: VIDEO, temporary: true }, { url: VIDEO, temporary: true, format: "mp3:192" }]);
+  assert.equal(Object.keys(env.pending).length, 2);
+});
+
+test("an older server is not asked for mp3: it would send the video", async () => {
+  const env = setup();
+  env.server.health = () => reply(200, { version: "1.5.0" });
+  assert.equal(await env.tracker.submit(VIDEO, 3, { format: "mp3:192" }), false);
+  assert.deepEqual(env.errors().map((r) => r.errorKey), ["errOldServer"]);
+  assert.ok(!env.requests.some((r) => r.init.method === "POST"));
+});
+
+test("a server that does not answer is unreachable, not old", async () => {
+  const env = setup();
+  env.server.health = () => { throw new Error("offline"); };
+  await env.tracker.submit(VIDEO, 3, { format: "thumbnail" });
+  assert.deepEqual(env.errors().map((r) => r.errorKey), ["errUnreachable"]);
+});
+
+test("missing subtitles are not reported as a failed video", async () => {
+  for (const [format, key] of [["subtitles:tr", "errSubtitles"], ["thumbnail", "errCover"], ["mp3:192", "errFailed"]]) {
+    const env = setup();
+    env.server.job = () => reply(200, { status: "failed", error_message: "yok" });
+    await env.tracker.submit(VIDEO, 3, { format });
+    await env.tracker.pollOnce();
+    assert.deepEqual(env.errors().map((r) => [r.errorKey, r.detail]), [[key, "yok"]]);
+  }
+});
+
+test("a subtitle file carries its language, so players find it", async () => {
+  const env = setup();
+  env.server.job = () => reply(200, { status: "completed", platform: "youtube", title: "Kedi", format: "subtitles:tr", file_paths: ["youtube/a_tr.srt"] });
+  await env.tracker.submit(VIDEO, 3, { format: "subtitles:tr" });
+  await env.tracker.pollOnce();
+  assert.deepEqual(env.downloads.map((d) => d.filename), ["StashNode/Kedi.tr.srt"]);
+});
+
+test("a scene that could not be captured has its own message", async () => {
+  const env = setup();
+  env.tracker.saveHere(VIDEO, 3, { asset: "scene 1" }, [], "why");
+  assert.deepEqual(env.errors().map((r) => [r.errorKey, r.detail]), [["errScene", "why"]]);
 });

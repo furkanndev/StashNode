@@ -27,7 +27,7 @@ test("both languages define every message the code asks for", () => {
   const tr = Object.keys(json("_locales/tr/messages.json")).sort();
   assert.deepEqual(Object.keys(json("_locales/en/messages.json")).sort(), tr);
 
-  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js", "popup.js", "popup.html", "lib/watch-list.js", "lib/panel.js", "lib/notify-settings.js"]
+  const sources = ["manifest.json", "background.js", "options.js", "options.html", "content/button.js", "lib/tracker.js", "content/watch-button.js", "popup.js", "popup.html", "lib/watch-list.js", "lib/panel.js", "lib/notify-settings.js", "content/youtube.js", "lib/youtube-options.js"]
     .map(read)
     .join("\n");
   const used = [
@@ -64,8 +64,8 @@ test("the Instagram media watcher runs inside the page, from the start", () => {
   assert.equal(button.world, undefined); // the button needs the extension's own APIs
 });
 
-test("version is 0.12.0", () => {
-  assert.equal(json("manifest.json").version, "0.12.0");
+test("version is 0.13.0", () => {
+  assert.equal(json("manifest.json").version, "0.13.0");
 });
 
 test("the settings page has the desktop notification switch", () => {
@@ -90,7 +90,7 @@ test("all notification settings are on the Watch page", () => {
   const more = page.slice(start, page.indexOf("<!-- /watchMore -->"));
   assert.ok(start > page.indexOf('id="panel"'));
   for (const id of ["watchNotify", "notifyLogin", "notifyTelegram", "notifyNtfy", "notifyTest"]) assert.match(more, new RegExp(`id="${id}"`), id);
-  assert.match(read("options.js"), /startPanel\(document\.getElementById\("panel"\), \{ watch: \[document\.getElementById\("watchMore"\)\] \}\)/);
+  assert.match(read("options.js"), /startPanel\([^;]*\bdownload: \[document\.getElementById\("downloadMore"\)\],\s*watch: \[document\.getElementById\("watchMore"\)\]/);
 });
 
 test("the popup and the settings page show the same two tabs", () => {
@@ -114,4 +114,17 @@ test("every watched site has the watch button and what it needs", () => {
     assert.ok(entry.js.indexOf("lib/profile-link.js") < entry.js.indexOf("content/watch-button.js"), host);
     assert.ok(entry.css.includes("content/watch-button.css"), host);
   }
+});
+
+test("the youtube settings are on the Download page", () => {
+  const page = read("options.html");
+  const part = page.slice(page.indexOf('id="downloadMore"'), page.indexOf("<!-- /downloadMore -->"));
+  for (const id of ["ytSave", "ytQuality", "ytSubtitles", "ytLanguage", "ytCover", "ytScene"]) assert.ok(part.includes(`id="${id}"`), id);
+  assert.ok(page.indexOf("lib/youtube-options.js") < page.indexOf('src="options.js"'));
+});
+
+test("the youtube page has what its button needs", () => {
+  const { js } = json("manifest.json").content_scripts.find((s) => s.js.includes("content/youtube.js"));
+  assert.ok(js.indexOf("lib/api.js") < js.indexOf("lib/youtube-options.js"));
+  assert.ok(js.indexOf("lib/youtube-options.js") < js.indexOf("content/youtube.js"));
 });

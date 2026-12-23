@@ -28,6 +28,9 @@
     #telegramChats { margin-top: 8px; }
     [data-watch="setup"] { display: none; } /* this is the settings page */
     .hint { color: #a3a3a3; font-size: 13px; margin: 8px 0 0; }
+    #downloadMore select { padding: 6px 8px; border: 1px solid #333; border-radius: 6px; background: #0d0d0d; color: #eee; font: inherit; }
+    #downloadMore select:focus-visible { outline: 2px solid #f3d38c; outline-offset: 2px; }
+    #downloadMore .switches label { min-height: 34px; gap: 12px; }
     .notify { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; background: #171717; cursor: pointer; }
   </style>
 </head>
@@ -44,6 +47,19 @@
   </form>
   <p id="status" role="status"></p>
   <div id="panel"></div>
+  <div id="downloadMore" hidden>
+    <h2>YouTube</h2>
+    <div class="switches">
+      <label><span data-i18n="ytSave"></span><select id="ytSave"><option value="video" data-i18n="ytVideo"></option><option value="mp3" data-i18n="ytMp3"></option></select></label>
+      <label id="ytQualityRow"><span data-i18n="ytQuality"></span><select id="ytQuality"></select></label>
+      <label><span data-i18n="ytSubtitles"></span><input type="checkbox" role="switch" id="ytSubtitles"></label>
+      <label id="ytLanguageRow"><span data-i18n="ytLanguage"></span><select id="ytLanguage"></select></label>
+      <label><span data-i18n="ytCover"></span><input type="checkbox" role="switch" id="ytCover"></label>
+      <label><span data-i18n="ytScene"></span><input type="checkbox" role="switch" id="ytScene"></label>
+    </div>
+    <p class="hint" data-i18n="ytHint"></p>
+  </div>
+  <!-- /downloadMore -->
   <div id="watchMore" hidden>
     <section id="notify" hidden>
       <h2 data-i18n="notifyTitle"></h2>
@@ -101,6 +117,7 @@
   <script src="lib/watch-list.js"></script>
   <script src="lib/panel.js"></script>
   <script src="lib/notify-settings.js"></script>
+  <script src="lib/youtube-options.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

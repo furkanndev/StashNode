@@ -10,6 +10,7 @@
 
 #panel .switches { padding: 0 14px; border-radius: 12px; background: #171717; }
 #panel .switches label { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 9px 0; cursor: pointer; }
+#panel .switches label[hidden] { display: none; }
 #panel .switches label + label { border-top: 1px solid #2a2a2a; }
 #panel .switches input:disabled { opacity: 0.5; cursor: default; }
 

@@ -1,4 +1,4 @@
-.stashnode-button, .stashnode-stop {
+.stashnode-button, .stashnode-stop, .stashnode-camera {
   position: fixed;
   z-index: 2147483647;
   box-sizing: border-box;
@@ -18,11 +18,15 @@
   font: 600 11px/1 system-ui, sans-serif;
 }
 .stashnode-stop { width: 24px; height: 24px; background: rgb(13 13 13 / 80%); color: #fff; }
-.stashnode-button[hidden], .stashnode-stop[hidden] { display: none; }
+.stashnode-camera { width: 32px; height: 32px; background: rgb(13 13 13 / 80%); color: #fff; font: 600 15px/1 system-ui, sans-serif; }
+.stashnode-camera[data-state="done"] { background: #3fa45b; }
+.stashnode-camera[data-state="error"] { background: #c0392b; }
+.stashnode-camera[data-state="done"] svg, .stashnode-camera[data-state="error"] svg { display: none; }
+.stashnode-button[hidden], .stashnode-stop[hidden], .stashnode-camera[hidden] { display: none; }
 
-/* Children never take the click, so the page's handlers only ever see the two buttons. */
-.stashnode-button > *, .stashnode-stop > * { grid-area: 1 / 1; pointer-events: none; }
-.stashnode-button svg, .stashnode-stop svg {
+/* Children never take the click, so the page's handlers only ever see the buttons themselves. */
+.stashnode-button > *, .stashnode-stop > *, .stashnode-camera > * { grid-area: 1 / 1; pointer-events: none; }
+.stashnode-button svg, .stashnode-stop svg, .stashnode-camera svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -32,6 +36,7 @@
   stroke-linejoin: round;
 }
 .stashnode-stop svg { width: 14px; height: 14px; }
+.stashnode-camera svg { width: 18px; height: 18px; stroke-width: 2; }
 .stashnode-button svg { display: none; }
 .stashnode-button .stashnode-icon-play { fill: currentColor; }
 

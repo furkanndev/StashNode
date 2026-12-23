@@ -1,6 +1,6 @@
 # StashNode
 
-A lightweight media downloader that runs in Docker on a home server. Using iOS Shortcuts, it downloads content in the background from Instagram (Reels, posts/carousels, stories), X (video/photo/GIF posts), TikTok (video/photo), Facebook (video, reel, single photo) and YouTube (single videos and Shorts, up to 1080p) and saves it as ready-to-play `.mp4` / `.jpg` / `.gif` files in a folder you can share over Samba.
+A lightweight media downloader that runs in Docker on a home server. Using iOS Shortcuts, it downloads content in the background from Instagram (Reels, posts/carousels, stories), X (video/photo/GIF posts), TikTok (video/photo), Facebook (video, reel, single photo) and YouTube (single videos and Shorts, up to 1080p; also just the sound as MP3, the subtitles or the cover) and saves it as ready-to-play `.mp4` / `.jpg` / `.gif` files in a folder you can share over Samba.
 
 ## Features
 
@@ -147,6 +147,8 @@ On Facebook and TikTok, no button appears for a post whose link cannot be found 
 Where no button appears, right-click the post link and choose **Download with StashNode**. On a swipeable post, the button downloads only the photo or video currently on screen; to get the whole post, right-click the post's date link. If the item on screen cannot be determined, everything is downloaded. Private accounts do not use your browser session; they need `config/cookies/instagram.txt` on the server.
 
 **Two tabs.** The toolbar icon opens a small window with a **Download** and a **Watch** tab; the settings page shows the same two as separate pages, below the server connection. Its **Watch** page also has the notification settings: Telegram and ntfy (behind the server's [settings password](#settings-page)) and the desktop notifications of this browser. **Download** holds the switches of the download button. **Watch** holds one switch per watched platform (Instagram, X, TikTok, YouTube) and the watch list: each account's status, **Check now**, **Pause** and **Remove**. Paste a profile link into the box above the list and the account is added at once (a typed link: press Enter). The watch switches live on the server: switching a platform off stops its checks and its phone notifications for everyone who uses the server, drops the ones waiting to be sent, and keeps its accounts on the list.
+
+**YouTube options.** The **Download** page of the settings chooses what the download button saves from YouTube: the video or only its sound as MP3 (128, 192 or 320 kbps), and beside it the subtitles as an `.srt` file in one language and the cover photo as a `.jpg`. Subtitles written by people are preferred; otherwise YouTube's automatic ones are used, and if the video has none in that language a notification says which there are. To save just one of these, whatever the settings say, right-click a video's link on YouTube and use the StashNode menu. A small camera button under the download button saves the scene on screen as a `.png` in the video's current quality (pause first, then press it); it works without the server. MP3, subtitles and covers need a server of version 1.6.0 or newer.
 
 **Profile watch from the browser.** On an Instagram, X, TikTok or YouTube profile page, a **Watch** / **Watching ✓** button in the bottom-right corner adds the account to the server's watch list or removes it. It follows the switches of the Watch tab, not those of the Download tab, and does not appear on post, reel, story, tweet or video pages. On Instagram a note says when stories, and usually posts, need a login on the server. New items are also shown as notifications on this computer, about every 5 minutes while the browser is open, without pictures; clicking one opens the item. A switch on the settings page turns them off for this browser only (if the extension is in two browsers, each shows them). For all of this the extension talks only to your StashNode server, never to the sites themselves, so your signed-in accounts are not used.
 
@@ -328,7 +330,7 @@ If `API_KEY` is set in `.env`, all endpoints except `/health` require an `X-API-
 | :--- | :--- |
 | `GET /` | Web interface, setup guide and icon (`/icon.png`, `/favicon.ico`) |
 | `GET /health` | Service status, `yt-dlp` version, queue size and cookie status |
-| `POST /download` | Queues a video with a `{"url": "..."}` body (`202`, or `200` if it already exists) |
+| `POST /download` | Queues a video with a `{"url": "..."}` body (`202`, or `200` if it already exists). For YouTube, `"format"` can be `mp3` (or `mp3:128`, `mp3:192`, `mp3:320`), `subtitles:<language>` such as `subtitles:en`, or `thumbnail` instead of the video |
 | `POST /jobs/{id}/pause` · `resume` · `cancel` | Pauses, resumes or cancels an unfinished job (pausing keeps the partial file) |
 | `POST /download?wait=true` | Waits until the download finishes and returns the result (handy for debugging) |
 | `GET /jobs?limit=20&status=failed` | Lists recent job records and any error messages |

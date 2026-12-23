@@ -137,7 +137,7 @@ def feed_source_url(platform: Platform, username: str, feed: FeedKind) -> str:
             return f"https://www.instagram.com/stories/{username}/"
         return f"https://www.instagram.com/{username}/posts/"
     if platform == "x":
-        return f"https://x.com/{username}/tweets"
+        return f"https://x.com/{username}/posts"  # /tweets adds the replies, which X shows only after a login
     return f"https://www.tiktok.com/@{username}/{feed}"
 
 

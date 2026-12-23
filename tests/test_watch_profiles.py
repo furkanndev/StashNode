@@ -41,7 +41,7 @@ def test_feed_tables() -> None:
     assert not feed_requires_cookie("tiktok", "stories")
     assert feed_source_url("instagram", "ayse", "stories") == "https://www.instagram.com/stories/ayse/"
     assert feed_source_url("instagram", "ayse", "posts") == "https://www.instagram.com/ayse/posts/"
-    assert feed_source_url("x", "mehmet", "posts") == "https://x.com/mehmet/tweets"
+    assert feed_source_url("x", "mehmet", "posts") == "https://x.com/mehmet/posts"
     assert feed_source_url("tiktok", "zeynep", "stories") == "https://www.tiktok.com/@zeynep/stories"
     assert profile_url("tiktok", "zeynep") == "https://www.tiktok.com/@zeynep"
     assert profile_url("instagram", "ayse") == "https://www.instagram.com/ayse/"

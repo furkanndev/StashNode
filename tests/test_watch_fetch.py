@@ -155,3 +155,18 @@ def test_fetch_feed_limits_retries_and_waits(monkeypatch, tmp_path) -> None:
     assert seen[(("extractor",), "timeout")] == 20
     assert seen[(("extractor", "twitter"), "ratelimit")] == "abort"
     assert gallery_dl.config._config == {}  # cleared for the downloader
+
+
+def test_x_asks_for_the_posts_list_that_visitors_may_read() -> None:
+    """gallery-dl 1.32.22 moved it: /tweets became "posts and replies", which needs a login."""
+    import gallery_dl.extractor
+
+    from app.watch.profiles import feed_source_url
+
+    class Api:
+        def __getattr__(self, name):
+            return lambda user: (name, user)
+
+    extr = gallery_dl.extractor.find(feed_source_url("x", "nasa", "posts"))
+    extr.api, extr.user = Api(), "nasa"
+    assert extr.tweets() == ("user_original_timeline", "nasa")

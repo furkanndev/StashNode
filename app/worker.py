@@ -154,6 +154,7 @@ class DownloadWorker:
                     job_id,
                     media_kind,
                     job.target_folder,
+                    **({} if job.media_format == "video" else {"media_format": job.media_format}),
                 )
                 self.repo.mark_completed(
                     job_id,

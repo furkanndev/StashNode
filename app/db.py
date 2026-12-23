@@ -35,6 +35,7 @@ class JobRecord:
     updated_at: str
     completed_at: str | None
     target_folder: str | None = None
+    media_format: str = "video"
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> JobRecord:
@@ -67,6 +68,7 @@ class JobRecord:
             updated_at=str(row["updated_at"]),
             completed_at=row["completed_at"],
             target_folder=target_folder,
+            media_format=row["media_format"] if "media_format" in keys else "video",
         )
 
 
@@ -118,6 +120,8 @@ class JobRepository:
             # 1: the server's copy goes once the client says it has the files.
             if "temporary" not in cols:
                 self._conn.execute("ALTER TABLE jobs ADD COLUMN temporary INTEGER NOT NULL DEFAULT 0;")
+            if "media_format" not in cols:
+                self._conn.execute("ALTER TABLE jobs ADD COLUMN media_format TEXT NOT NULL DEFAULT 'video';")
             self._conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_jobs_canonical_status ON jobs(canonical_url, status);"
             )
@@ -138,15 +142,17 @@ class JobRepository:
         platform: str,
         target_folder: str | None = None,
         temporary: bool = False,
+        media_format: str = "video",
     ) -> JobRecord:
         now = _utc_now_iso()
         with self._lock:
             cursor = self._conn.execute(
                 """
-                INSERT INTO jobs (raw_url, canonical_url, platform, status, created_at, updated_at, target_folder, temporary)
-                VALUES (?, ?, ?, 'queued', ?, ?, ?, ?)
+                INSERT INTO jobs (raw_url, canonical_url, platform, status, created_at, updated_at, target_folder, temporary,
+                                  media_format)
+                VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?)
                 """,
-                (raw_url, canonical_url, platform, now, now, target_folder, int(temporary)),
+                (raw_url, canonical_url, platform, now, now, target_folder, int(temporary), media_format),
             )
             self._conn.commit()
             job_id = int(cursor.lastrowid)
@@ -182,6 +188,7 @@ class JobRepository:
         is_dynamic: bool = False,
         target_folder: str | None = None,
         resolve_path: Callable[[str], Path] | None = None,
+        media_format: str = "video",
     ) -> tuple[Literal["already_queued", "already_exists"], JobRecord] | None:
         """Return an active job or (for static media) a completed job whose files exist on disk."""
         folder_key = target_folder or ""
@@ -191,11 +198,12 @@ class JobRepository:
                 SELECT * FROM jobs
                 WHERE canonical_url = ?
                   AND COALESCE(target_folder, '') = ?
+                  AND media_format = ?
                   AND status IN ('queued', 'downloading', 'paused')
                 ORDER BY id DESC
                 LIMIT 1
                 """,
-                (canonical_url, folder_key),
+                (canonical_url, folder_key, media_format),
             ).fetchone()
             if active_row:
                 return ("already_queued", JobRecord.from_row(active_row))
@@ -208,11 +216,12 @@ class JobRepository:
                 SELECT * FROM jobs
                 WHERE canonical_url = ?
                   AND COALESCE(target_folder, '') = ?
+                  AND media_format = ?
                   AND status = 'completed'
                 ORDER BY id DESC
                 LIMIT 1
                 """,
-                (canonical_url, folder_key),
+                (canonical_url, folder_key, media_format),
             ).fetchone()
             if completed_row:
                 record = JobRecord.from_row(completed_row)
@@ -233,6 +242,7 @@ class JobRepository:
         target_folder: str | None = None,
         resolve_path: Callable[[str], Path] | None = None,
         temporary: bool = False,
+        media_format: str = "video",
     ) -> tuple[Literal["queued", "already_queued", "already_exists"], JobRecord]:
         """Atomically reuse an active/existing job or enqueue a new job."""
         with self._lock:
@@ -242,6 +252,7 @@ class JobRepository:
                 is_dynamic=is_dynamic,
                 target_folder=target_folder,
                 resolve_path=resolve_path,
+                media_format=media_format,
             )
             if reusable is not None:
                 # Someone wants to keep what another client only borrowed.
@@ -255,6 +266,7 @@ class JobRepository:
                 platform=platform,
                 target_folder=target_folder,
                 temporary=temporary,
+                media_format=media_format,
             )
             return ("queued", created)
 

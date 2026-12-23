@@ -14,7 +14,7 @@ import threading
 import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -36,6 +36,7 @@ from app.url_utils import (
     build_output_filename,
     parse_and_normalize_url,
 )
+from app.youtube_formats import VIDEO, pick_subtitle, written_languages
 
 logger = logging.getLogger("stashnode.downloader")
 
@@ -288,7 +289,48 @@ def _extract_media_id(
     return None
 
 
-def _collect_ytdlp_entries(info: dict[str, Any], job_tmp_dir: Path) -> list[_CollectedItem]:
+def _youtube_extra_options(media_format: str) -> dict[str, Any]:
+    """yt-dlp options that save something other than the video."""
+    kind, _, detail = media_format.partition(":")
+    if kind == "mp3":
+        return {
+            "format": "ba/b",
+            "format_sort": [],
+            "postprocessors": [
+                {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": detail},
+                {"key": "FFmpegMetadata"},
+            ],
+        }
+    only = {"skip_download": True, "ignore_no_formats_error": True}
+    if kind == "thumbnail":
+        return {**only, "writethumbnail": True}
+    return {
+        **only,
+        "writesubtitles": True,
+        "writeautomaticsub": True,
+        "subtitlesformat": "srt/vtt/best",
+        "postprocessors": [{"key": "FFmpegSubtitlesConvertor", "format": "srt", "when": "before_dl"}],
+    }
+
+
+def _extract_subtitles(ydl: Any, url: str, language: str) -> Any:
+    """Read the video's page once, choose one track of the language and save it."""
+    info = ydl.extract_info(url, download=False, process=False)
+    if not isinstance(info, dict):
+        return info
+    track = pick_subtitle(info, language)
+    if track is None:
+        others = ", ".join(written_languages(info))
+        raise MediaDownloadError(
+            f"Bu videoda seçilen dilde ({language}) altyazı yok." + (f" Olanlar: {others}" if others else "")
+        )
+    ydl.params["subtitleslangs"] = [re.escape(track)]
+    return ydl.process_ie_result(info, download=True)
+
+
+def _collect_ytdlp_entries(
+    info: dict[str, Any], job_tmp_dir: Path, extensions: set[str] = _VIDEO_EXTENSIONS
+) -> list[_CollectedItem]:
     """Collect downloaded items from yt-dlp extraction info."""
     if isinstance(info.get("entries"), list):
         raw_entries = [entry for entry in info["entries"] if isinstance(entry, dict)]
@@ -310,7 +352,7 @@ def _collect_ytdlp_entries(info: dict[str, Any], job_tmp_dir: Path) -> list[_Col
             candidate_paths.append(Path(entry["_filename"]))
 
         for path in candidate_paths:
-            if path.is_file() and path.suffix.lower() in _VIDEO_EXTENSIONS and path not in seen_paths:
+            if path.is_file() and path.suffix.lower() in extensions and path not in seen_paths:
                 seen_paths.add(path)
                 collected.append(
                     _CollectedItem(
@@ -330,7 +372,7 @@ def _collect_ytdlp_entries(info: dict[str, Any], job_tmp_dir: Path) -> list[_Col
         disk_files = sorted(
             p
             for p in job_tmp_dir.iterdir()
-            if p.is_file() and p.suffix.lower() in _VIDEO_EXTENSIONS and not p.name.startswith(".")
+            if p.is_file() and p.suffix.lower() in extensions and not p.name.startswith(".")
         )
         for path in disk_files:
             collected.append(
@@ -540,6 +582,11 @@ def _prepare_media_file(
         shutil.copyfile(src_path, out_img)
         return out_img
 
+    if ext in {".mp3", ".srt"}:
+        out = dst_base.with_suffix(ext)
+        shutil.copyfile(src_path, out)
+        return out
+
     raise MediaDownloadError(f"Desteklenmeyen dosya türü: {ext}")
 
 
@@ -738,6 +785,7 @@ class VideoDownloader:
         platform: str,
         job_tmp_dir: Path,
         cookie_file: Path | None,
+        media_format: str = VIDEO,
     ) -> list[_CollectedItem]:
         yt_dir = job_tmp_dir / "ytdlp"
         yt_dir.mkdir(parents=True, exist_ok=True)
@@ -761,12 +809,24 @@ class VideoDownloader:
             ydl_opts["cookiefile"] = str(cookies.path)
         if platform == "youtube":
             ydl_opts.update(_youtube_options(self.settings.max_video_height))
+        kind, _, detail = media_format.partition(":")
+        if media_format != VIDEO:
+            ydl_opts.update(_youtube_extra_options(media_format))
 
         try:
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(target_url, download=True)
+                if kind == "subtitles":
+                    info = _extract_subtitles(ydl, target_url, detail)
+                else:
+                    info = ydl.extract_info(target_url, download=True)
         except yt_dlp.utils.DownloadError as exc:
+            if kind == "subtitles" and "429" in str(exc):
+                raise MediaDownloadError(
+                    "YouTube altyazı isteklerini şu an sınırlıyor; biraz sonra yeniden deneyin."
+                ) from exc
             raise MediaDownloadError(_friendly_download_error(platform, str(exc))) from exc
+        except MediaDownloadError:
+            raise
         except Exception as exc:
             raise MediaDownloadError(f"İndirme sırasında beklenmeyen hata: {exc}") from exc
         finally:
@@ -783,7 +843,10 @@ class VideoDownloader:
                     for key in ("uploader_id", "channel_id", "channel"):
                         entry.pop(key, None)
 
-        items = _collect_ytdlp_entries(info, yt_dir)
+        extensions = {"mp3": {".mp3"}, "subtitles": {".srt"}, "thumbnail": _IMAGE_EXTENSIONS}.get(kind, _VIDEO_EXTENSIONS)
+        items = _collect_ytdlp_entries(info, yt_dir, extensions)
+        if kind == "subtitles":  # two languages of one video must not share a file name
+            items = [replace(item, media_id=f"{item.media_id}_{detail}") for item in items[:1]]
         if not items:
             raise MediaDownloadError("Bu paylaşımda indirilebilir medya bulunamadı.")
         return items
@@ -1039,6 +1102,7 @@ class VideoDownloader:
         job_id: int,
         media_kind: MediaKind | None = None,
         target_folder: str | None = None,
+        media_format: str = VIDEO,
     ) -> DownloadResult:
         """Execute hybrid download, ensure iOS/Samba compatibility, and install atomically."""
         job_tmp_dir = self.settings.tmp_dir / f"job_{job_id}"
@@ -1062,7 +1126,8 @@ class VideoDownloader:
         try:
             items: list[_CollectedItem]
             if platform == "youtube":
-                items = self._download_with_yt_dlp(target_url, platform, job_tmp_dir, cookie_file)
+                extra = {} if media_format == VIDEO else {"media_format": media_format}
+                items = self._download_with_yt_dlp(target_url, platform, job_tmp_dir, cookie_file, **extra)
             elif platform == "facebook":
                 if effective_kind == "share":
                     raise MediaDownloadError(

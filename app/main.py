@@ -28,6 +28,7 @@ from app.url_utils import (
     title_filename,
 )
 from app.version import BUILD, VERSION
+from app.youtube_formats import KINDS, parse_format, subtitle_language
 from app.watch.api import build_router as build_watch_router
 from app.watch.fetch import Fetcher, make_fetcher
 from app.watch.notify import build_channels
@@ -48,6 +49,10 @@ class DownloadRequest(BaseModel):
         default=False,
         description="Sunucu kopyası, istemci dosyayı aldığını bildirince silinir (tarayıcı eklentisi)",
     )
+    format: str | None = Field(
+        default=None,
+        description="Yalnızca YouTube: video (varsayılan), mp3, mp3:128, mp3:192, mp3:320, subtitles:<dil>, thumbnail",
+    )
 
 
 class DownloadResponse(BaseModel):
@@ -62,6 +67,7 @@ class DownloadResponse(BaseModel):
     file_paths: list[str] = Field(default_factory=list)
     message: str
     error_message: str | None = None
+    format: str = "video"
 
 
 class JobResponse(BaseModel):
@@ -82,6 +88,7 @@ class JobResponse(BaseModel):
     updated_at: str
     completed_at: str | None
     progress: int | None = None
+    format: str = "video"
 
     @classmethod
     def from_record(cls, record: JobRecord) -> JobResponse:
@@ -100,6 +107,7 @@ class JobResponse(BaseModel):
             created_at=record.created_at,
             updated_at=record.updated_at,
             completed_at=record.completed_at,
+            format=record.media_format,
         )
 
 
@@ -168,6 +176,7 @@ def _response_from_job(job: JobRecord, *, response_status: str, message: str) ->
         file_paths=list(job.file_paths),
         message=message,
         error_message=job.error_message,
+        format=job.media_format,
     )
 
 
@@ -282,6 +291,7 @@ def create_app(
             "gallery_dl_version": gallery_dl.__version__,
             "queue_size": worker.queue_size,
             "auth_enabled": cfg.api_key is not None,
+            "youtube_formats": list(KINDS),
             "cookies": get_cookie_status(cfg.cookies_dir),
             "watch": {
                 "enabled": watch.enabled,
@@ -311,6 +321,15 @@ def create_app(
             target_folder = normalize_target_folder(payload.folder)
         except UnsupportedURLError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        try:
+            media_format = parse_format(payload.format)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        if media_format != "video" and parsed.platform != "youtube":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="MP3, altyazı ve kapak fotoğrafı yalnızca YouTube bağlantılarında var.",
+            )
 
         outcome, job = repo.create_or_reuse_job(
             raw_url=parsed.raw_url,
@@ -321,6 +340,7 @@ def create_app(
             is_dynamic=parsed.is_dynamic,
             target_folder=target_folder,
             temporary=payload.temporary,
+            media_format=media_format,
         )
 
         if outcome == "already_exists":
@@ -441,7 +461,9 @@ def create_app(
             path = cfg.resolve_download_path(job.file_paths[index])
             if path.is_file():
                 # A browser may ignore the name the extension asks for and use this one.
-                named = title_filename(job.title, path.suffix) if job.platform == "youtube" else None
+                language = subtitle_language(job.media_format)
+                extension = f".{language}{path.suffix}" if language else path.suffix
+                named = title_filename(job.title, extension) if job.platform == "youtube" else None
                 return FileResponse(path, filename=named or path.name)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dosya bulunamadı.")
 

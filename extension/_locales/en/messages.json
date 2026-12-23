@@ -128,7 +128,7 @@
     "message": "Stop watching this account?"
   },
   "watchEmpty": {
-    "message": "No accounts are watched yet. Press 'Watch' on a profile page."
+    "message": "No accounts are watched yet. Paste a profile link above, or press 'Watch' on a profile page."
   },
   "watchSetup": {
     "message": "Enter the address of your StashNode server first."
@@ -198,5 +198,17 @@
   },
   "optConnection": {
     "message": "Server connection"
+  },
+  "watchPaste": {
+    "message": "Paste a profile link here"
+  },
+  "watchAdded": {
+    "message": "Added"
+  },
+  "watchAlready": {
+    "message": "This account is already watched."
+  },
+  "watchBadLink": {
+    "message": "This is not a profile link. Example: x.com/username"
   }
 }

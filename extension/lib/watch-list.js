@@ -29,7 +29,10 @@
       }
       if (response.status === 401) throw new Error(t("errAuth"));
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(typeof body?.detail === "string" ? body.detail : `HTTP ${response.status}`);
+      if (!response.ok) {
+        const detail = typeof body?.detail === "string" ? body.detail : `HTTP ${response.status}`;
+        throw Object.assign(new Error(detail), { status: response.status });
+      }
       return body;
     }
 

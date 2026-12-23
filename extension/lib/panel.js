@@ -36,6 +36,29 @@
     }
   }
 
+  // Adds the account whose profile link is in the box; the box keeps a link that was not taken.
+  async function addLink(input, send, say, t) {
+    const text = input.value.trim();
+    if (!text || input.readOnly) return false;
+    if (!StashProfileLink.profileFromUrl(text)) {
+      say(t("watchBadLink"), false);
+      return false;
+    }
+    input.readOnly = true;
+    say("", true);
+    try {
+      const profile = await send(text);
+      input.value = "";
+      say(`${t("watchAdded")}: ${profile.display_name || `@${profile.username}`}`, true);
+      return true;
+    } catch (error) {
+      say(error.status === 409 ? t("watchAlready") : error.message, false);
+      return false;
+    } finally {
+      input.readOnly = false;
+    }
+  }
+
   function el(tag, attributes = {}, ...children) {
     const element = document.createElement(tag);
     for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
@@ -84,6 +107,32 @@
       }
     });
 
+    const link = el("input", { type: "text", inputmode: "url", autocomplete: "off", spellcheck: "false", placeholder: t("watchPaste"), "aria-label": t("watchPaste") });
+    const added = el("p", { role: "status" });
+    const adding = el("form", { class: "add", hidden: "" }, link, added);
+    const add = async () => {
+      const send = (url) =>
+        list.call("/watch/profiles", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+      const say = (text, ok) => {
+        added.className = ok ? "ok" : "bad";
+        added.textContent = text;
+      };
+      if (await addLink(link, send, say, t)) await chrome.storage.local.set({ watchChanged: Date.now() });
+    };
+    // A pasted link is added at once; a typed one with Enter.
+    link.addEventListener("input", (event) => {
+      if (/^insertFrom(Paste|Drop)/.test(event.inputType || "")) add();
+      else added.textContent = "";
+    });
+    adding.addEventListener("submit", (event) => {
+      event.preventDefault();
+      add();
+    });
+
     const setup = el("button", { type: "button", class: "primary", "data-watch": "setup", hidden: "" }, t("optionsLink"));
     setup.addEventListener("click", () => chrome.runtime.openOptionsPage());
     const switches = el("div", { hidden: "" }, el("p", { class: "hint" }, t("panelWatchHint")), watching.box);
@@ -94,6 +143,7 @@
         setup,
         el("p", { "data-watch": "error", class: "bad", role: "status", hidden: "" }),
         switches,
+        adding,
         el("p", { "data-watch": "message", class: "bad", role: "status" }),
         el("p", { "data-watch": "empty", class: "hint", hidden: "" }, t("watchEmpty")),
         el("ul", { "data-watch": "list", class: "watch-list" }),
@@ -143,13 +193,15 @@
     const list = StashWatchList.startWatchList(root, ({ settings, response }) => {
       const { watch } = panelView({ settings, platforms: response?.platforms });
       switches.hidden = !watch;
+      adding.hidden = !settings?.serverUrl;
       if (watch) watching.draw(watch);
     });
   }
 
-  globalThis.StashPanel = { panelView, flipSwitch, startPanel };
+  globalThis.StashPanel = { panelView, flipSwitch, addLink, startPanel };
   if (typeof module !== "undefined") {
     globalThis.isSiteEnabled ??= require("./sites.js").isSiteEnabled;
+    globalThis.StashProfileLink ??= require("./profile-link.js");
     module.exports = globalThis.StashPanel;
   }
 })();

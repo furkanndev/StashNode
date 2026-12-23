@@ -128,7 +128,7 @@
     "message": "Bu hesap takipten çıkarılsın mı?"
   },
   "watchEmpty": {
-    "message": "Henüz takip edilen hesap yok. Bir profil sayfasında 'Takip et' düğmesine basın."
+    "message": "Henüz takip edilen hesap yok. Profil linkini yukarıya yapıştırın veya profil sayfasında 'Takip et' düğmesine basın."
   },
   "watchSetup": {
     "message": "Önce StashNode sunucusunun adresini girin."
@@ -198,5 +198,17 @@
   },
   "optConnection": {
     "message": "Sunucu bağlantısı"
+  },
+  "watchPaste": {
+    "message": "Profil linkini buraya yapıştırın"
+  },
+  "watchAdded": {
+    "message": "Eklendi"
+  },
+  "watchAlready": {
+    "message": "Bu hesap zaten takipte."
+  },
+  "watchBadLink": {
+    "message": "Bu bir profil linki değil. Örnek: x.com/kullanici"
   }
 }

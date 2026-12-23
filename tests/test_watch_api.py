@@ -255,3 +255,11 @@ def test_no_desktop_notifications_for_a_switched_off_platform(tmp_path: Path) ->
         body = client.get("/watch/notifications?after=0").json()
         assert [n["title"] for n in body["notifications"]] == ["@zeynep · TikTok"]
         assert body["last_id"] == client.app.state.watch.store.max_item_id()
+
+
+def test_adding_an_account_twice_does_not_lock_the_database(tmp_path: Path) -> None:
+    with _client(tmp_path) as client:
+        for expected in (201, 409):
+            assert client.post("/watch/profiles", json={"url": "https://x.com/nasa"}).status_code == expected
+        assert not client.app.state.watch.store._conn.in_transaction  # others would wait 30 s, then fail
+        assert client.put("/watch/platforms/x", json={"enabled": False}).status_code == 200

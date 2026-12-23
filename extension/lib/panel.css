@@ -20,6 +20,12 @@ input[role="switch"]:checked { background: #34c759; }
 input[role="switch"]:checked::after { transform: translateX(18px); }
 @media (prefers-reduced-motion: reduce) { input[role="switch"], input[role="switch"]::after { transition: none; } }
 
+#panel .add { margin: 12px 0 0; }
+#panel .add input { box-sizing: border-box; width: 100%; margin: 0; padding: 9px 12px; border: 1px solid #333; border-radius: 8px; background: #171717; color: #eee; font: inherit; }
+#panel .add input::placeholder { color: #a3a3a3; opacity: 1; }
+#panel .add input:read-only { opacity: 0.6; }
+#panel .add p { margin: 6px 0 0; font-size: 13px; }
+
 #panel .ok { color: #6fcf7a; }
 #panel .bad { color: #ff7b72; }
 #panel .muted { color: #a3a3a3; }

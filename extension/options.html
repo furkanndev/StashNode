@@ -8,9 +8,10 @@
     body { max-width: 480px; margin: 40px auto; padding: 0 16px; background: #0d0d0d; color: #eee; font: 14px/1.5 system-ui, sans-serif; }
     h1 { color: #d1a03e; }
     h2 { margin: 32px 0 8px; font-size: 15px; }
-    form label { display: block; margin: 16px 0 4px; }
-    form input { box-sizing: border-box; width: 100%; padding: 8px; background: #171717; color: #eee; border: 1px solid #333; border-radius: 6px; }
-    form button { margin: 16px 8px 0 0; padding: 8px 14px; background: #d1a03e; color: #0d0d0d; border: 0; border-radius: 6px; cursor: pointer; }
+    #status { min-height: 1.5em; margin: 12px 0 20px; }
+    #form label { display: block; margin: 16px 0 4px; }
+    #form input { box-sizing: border-box; width: 100%; padding: 8px; background: #171717; color: #eee; border: 1px solid #333; border-radius: 6px; }
+    #form button { margin: 16px 8px 0 0; padding: 8px 14px; background: #d1a03e; color: #0d0d0d; border: 0; border-radius: 6px; cursor: pointer; }
     [data-watch="setup"] { display: none; } /* this is the settings page */
     .hint { color: #a3a3a3; font-size: 13px; margin: 8px 0 0; }
     .notify { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 12px; background: #171717; cursor: pointer; }
@@ -18,7 +19,6 @@
 </head>
 <body>
   <h1>StashNode</h1>
-  <div id="panel"></div>
   <h2 data-i18n="optConnection"></h2>
   <form id="form">
     <label for="server" data-i18n="optServer"></label>
@@ -29,11 +29,13 @@
     <button type="button" id="test" data-i18n="optTest"></button>
   </form>
   <p id="status" role="status"></p>
+  <div id="panel"></div>
   <h2 data-i18n="optWatch"></h2>
   <label class="notify"><span data-i18n="optWatchNotify"></span><input type="checkbox" role="switch" id="watchNotify"></label>
   <p class="hint" data-i18n="optWatchHint"></p>
   <script src="lib/api.js"></script>
   <script src="lib/sites.js"></script>
+  <script src="lib/profile-link.js"></script>
   <script src="lib/watch-list.js"></script>
   <script src="lib/panel.js"></script>
   <script src="options.js"></script>

@@ -192,6 +192,7 @@ class WatchStore:
                     (ref.platform, ref.username, now),
                 )
             except sqlite3.IntegrityError as exc:
+                self._conn.rollback()  # the failed insert opened a transaction, which locks out every other writer
                 raise DuplicateProfileError(f"{ref.platform}/{ref.username}") from exc
             profile_id = int(cursor.lastrowid)
             self._conn.executemany(

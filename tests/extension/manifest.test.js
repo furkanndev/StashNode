@@ -64,8 +64,8 @@ test("the Instagram media watcher runs inside the page, from the start", () => {
   assert.equal(button.world, undefined); // the button needs the extension's own APIs
 });
 
-test("version is 0.10.0", () => {
-  assert.equal(json("manifest.json").version, "0.10.0");
+test("version is 0.11.0", () => {
+  assert.equal(json("manifest.json").version, "0.11.0");
 });
 
 test("the settings page has the desktop notification switch", () => {
@@ -76,14 +76,21 @@ test("the settings page has the desktop notification switch", () => {
   assert.match(page, /data-i18n="optWatchHint"/);
 });
 
+test("the server connection comes first on the settings page", () => {
+  const page = read("options.html");
+  const places = ['data-i18n="optConnection"', 'id="form"', 'id="status"', 'id="panel"', 'data-i18n="optWatch"'].map((part) => page.indexOf(part));
+  assert.ok(places.every((place) => place > 0));
+  assert.deepEqual(places, [...places].sort((a, b) => a - b));
+});
+
 test("the popup and the settings page show the same two tabs", () => {
   for (const page of ["popup.html", "options.html"]) {
     const html = read(page);
     assert.match(html, /<div id="panel"><\/div>/, page);
     assert.match(html, /href="lib\/panel.css"/, page);
     const scripts = [...html.matchAll(/src="([^"]+)"/g)].map((m) => m[1]);
-    const needed = ["lib/api.js", "lib/sites.js", "lib/watch-list.js", "lib/panel.js"];
-    assert.deepEqual(scripts.slice(0, 4), needed, page);
+    const needed = ["lib/api.js", "lib/sites.js", "lib/profile-link.js", "lib/watch-list.js", "lib/panel.js"];
+    assert.deepEqual(scripts.slice(0, 5), needed, page);
   }
   const panel = read("lib/panel.js");
   for (const role of ["setup", "setupText", "list", "empty", "error", "message"]) assert.match(panel, new RegExp(`"data-watch": "${role}"`), role);

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { panelView, flipSwitch } = require("../../extension/lib/panel.js");
+const { panelView, flipSwitch, addLink } = require("../../extension/lib/panel.js");
 
 const settings = { serverUrl: "https://srv", apiKey: "" };
 const platforms = { instagram: true, x: false, tiktok: true, youtube: true };
@@ -52,4 +52,48 @@ test("a switch the server took stays", async () => {
   assert.equal(await flipSwitch(toggle, async () => {}, (text) => said.push(text)), true);
   assert.deepEqual(toggle, { checked: false, disabled: false });
   assert.deepEqual(said, [""]);
+});
+
+const box = (value) => ({ value, readOnly: false });
+const t = (key) => key;
+
+test("a pasted profile link is sent as it is and the box is emptied", async () => {
+  const input = box("  https://x.com/NASA?s=20 ");
+  const said = [];
+  const done = await addLink(input, async (url) => {
+    assert.deepEqual([url, input.readOnly], ["https://x.com/NASA?s=20", true]);
+    return { username: "nasa", display_name: "@nasa" };
+  }, (...args) => said.push(args), t);
+  assert.equal(done, true);
+  assert.deepEqual(input, { value: "", readOnly: false });
+  assert.deepEqual(said, [["", true], ["watchAdded: @nasa", true]]);
+});
+
+test("a link that is no profile never reaches the server", async () => {
+  for (const text of ["https://x.com/nasa/status/1", "https://example.com/nasa", "merhaba"]) {
+    const input = box(text);
+    const said = [];
+    assert.equal(await addLink(input, () => assert.fail("sent"), (...args) => said.push(args), t), false);
+    assert.deepEqual(said, [["watchBadLink", false]]);
+    assert.equal(input.value, text);
+  }
+});
+
+test("an empty box or one still being added does nothing", async () => {
+  const never = () => assert.fail("called");
+  assert.equal(await addLink(box("  "), never, never, t), false);
+  assert.equal(await addLink({ value: "https://x.com/nasa", readOnly: true }, never, never, t), false);
+});
+
+test("a refused link stays in the box, with the reason", async () => {
+  for (const [error, text] of [
+    [Object.assign(new Error("Bu hesap zaten takipte."), { status: 409 }), "watchAlready"],
+    [new Error("errUnreachable"), "errUnreachable"],
+  ]) {
+    const input = box("https://x.com/nasa");
+    const said = [];
+    assert.equal(await addLink(input, async () => { throw error; }, (...args) => said.push(args), t), false);
+    assert.deepEqual(input, { value: "https://x.com/nasa", readOnly: false });
+    assert.deepEqual(said.at(-1), [text, false]);
+  }
 });

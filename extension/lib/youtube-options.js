@@ -1,5 +1,6 @@
-// What the download button saves from a YouTube video, as chosen on the settings page. Stored
-// as `youtube`. The format names are the server's: "mp3:192", "subtitles:tr", "thumbnail".
+// What can be saved from a YouTube video: picked on the download button's menu, with the details
+// and extras chosen on the settings page. Those are stored as `youtube`. The format names are the
+// server's: "mp3:192", "subtitles:tr", "thumbnail".
 (() => {
   const api = typeof module !== "undefined" ? require("./api.js") : globalThis.StashApi;
   const QUALITIES = ["128", "192", "320"];
@@ -11,12 +12,10 @@
   function readOptions(stored, uiLanguage) {
     const own = String(uiLanguage ?? "").split(/[-_]/)[0];
     return {
-      save: stored?.save === "mp3" ? "mp3" : "video",
       quality: QUALITIES.includes(stored?.quality) ? stored.quality : "192",
       subtitles: stored?.subtitles === true,
       language: [stored?.language, own].find((language) => LANGUAGES.includes(language)) ?? "en",
       cover: stored?.cover === true,
-      scene: stored?.scene !== false,
     };
   }
 
@@ -26,10 +25,23 @@
     return { format: detail ? `${kind}:${detail}` : kind };
   }
 
-  // Everything one press saves, the main file first. null is the video, as on other sites.
-  function wantsFor(options) {
+  // The menu of the download button. capture() answers the scene on screen; null where no video
+  // is showing. A want of null is the video, as on other sites.
+  function choicesFor(options, capture) {
     return [
-      options.save === "mp3" ? wantFor("mp3", options) : null,
+      { id: "video", want: null },
+      { id: "mp3", want: wantFor("mp3", options) },
+      { id: "thumbnail", want: wantFor("thumbnail", options) },
+      ...(capture ? [{ id: "scene", files: capture }] : []),
+    ];
+  }
+
+  // Everything one pick saves, the picked file first: subtitles and the cover come along with
+  // the video or its sound, but nothing comes along with them.
+  function wantsFor(options, main = null) {
+    if (/^(subtitles|thumbnail)/.test(main?.format ?? "")) return [main];
+    return [
+      main,
       ...(options.subtitles ? [wantFor("subtitles", options)] : []),
       ...(options.cover ? [wantFor("thumbnail", options)] : []),
     ];
@@ -47,6 +59,6 @@
     return `${api.fileStem(title) || "video"} ${h ? `${h}h${two(m)}` : m}m${two(s)}s.png`;
   }
 
-  globalThis.StashYouTubeOptions = { QUALITIES, LANGUAGES, readOptions, wantFor, wantsFor, isYouTube, sceneName };
+  globalThis.StashYouTubeOptions = { QUALITIES, LANGUAGES, readOptions, wantFor, choicesFor, wantsFor, isYouTube, sceneName };
   if (typeof module !== "undefined") module.exports = globalThis.StashYouTubeOptions;
 })();

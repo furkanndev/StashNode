@@ -310,9 +310,6 @@
   "menuCover": {
     "message": "Kapak fotoğrafını indir"
   },
-  "btnScene": {
-    "message": "Bu sahnenin ekran görüntüsünü al"
-  },
   "errOldServer": {
     "message": "Bunun için sunucudaki StashNode güncellenmeli (1.6.0 veya üstü)."
   },
@@ -325,31 +322,31 @@
   "errScene": {
     "message": "Bu sahnenin ekran görüntüsü alınamadı."
   },
-  "ytSave": {
-    "message": "Ne indirilsin"
-  },
-  "ytVideo": {
+  "pickVideo": {
     "message": "Video"
   },
-  "ytMp3": {
-    "message": "Yalnızca ses (MP3)"
+  "pickMp3": {
+    "message": "Ses (MP3)"
+  },
+  "pickCover": {
+    "message": "Kapak fotoğrafı"
+  },
+  "pickScene": {
+    "message": "Anlık görüntü"
   },
   "ytQuality": {
     "message": "MP3 kalitesi"
   },
   "ytSubtitles": {
-    "message": "Altyazıyı da indir (SRT)"
+    "message": "Yanında altyazıyı da indir (SRT)"
   },
   "ytLanguage": {
     "message": "Altyazı dili"
   },
   "ytCover": {
-    "message": "Kapak fotoğrafını da indir"
-  },
-  "ytScene": {
-    "message": "Videoda ekran görüntüsü düğmesi"
+    "message": "Yanında kapak fotoğrafını da indir"
   },
   "ytHint": {
-    "message": "YouTube'daki indirme düğmesi bunları kaydeder. Tek seferlik MP3, altyazı veya kapak için videonun linkine sağ tıklayın. Ekran görüntüsü için sahnede durdurup kamera düğmesine basın."
+    "message": "YouTube'daki indirme düğmesine basınca ne indirileceğini menüden seçersiniz: video, ses, kapak fotoğrafı veya anlık görüntü. Buradaki altyazı ve kapak, video veya ses indirirken yanında gelir. Anlık görüntü için videoyu o sahnede durdurun."
   }
 }

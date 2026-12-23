@@ -1,4 +1,4 @@
-.stashnode-button, .stashnode-stop, .stashnode-camera {
+.stashnode-button, .stashnode-stop {
   position: fixed;
   z-index: 2147483647;
   box-sizing: border-box;
@@ -18,15 +18,11 @@
   font: 600 11px/1 system-ui, sans-serif;
 }
 .stashnode-stop { width: 24px; height: 24px; background: rgb(13 13 13 / 80%); color: #fff; }
-.stashnode-camera { width: 32px; height: 32px; background: rgb(13 13 13 / 80%); color: #fff; font: 600 15px/1 system-ui, sans-serif; }
-.stashnode-camera[data-state="done"] { background: #3fa45b; }
-.stashnode-camera[data-state="error"] { background: #c0392b; }
-.stashnode-camera[data-state="done"] svg, .stashnode-camera[data-state="error"] svg { display: none; }
-.stashnode-button[hidden], .stashnode-stop[hidden], .stashnode-camera[hidden] { display: none; }
+.stashnode-button[hidden], .stashnode-stop[hidden] { display: none; }
 
 /* Children never take the click, so the page's handlers only ever see the buttons themselves. */
-.stashnode-button > *, .stashnode-stop > *, .stashnode-camera > * { grid-area: 1 / 1; pointer-events: none; }
-.stashnode-button svg, .stashnode-stop svg, .stashnode-camera svg {
+.stashnode-button > *, .stashnode-stop > * { grid-area: 1 / 1; pointer-events: none; }
+.stashnode-button svg, .stashnode-stop svg {
   width: 22px;
   height: 22px;
   fill: none;
@@ -36,16 +32,18 @@
   stroke-linejoin: round;
 }
 .stashnode-stop svg { width: 14px; height: 14px; }
-.stashnode-camera svg { width: 18px; height: 18px; stroke-width: 2; }
 .stashnode-button svg { display: none; }
 .stashnode-button .stashnode-icon-play { fill: currentColor; }
 
-/* Which icon: download while idle or without a percent, pause under the pointer, play when paused. */
+/* Which icon: download while idle or without a percent, pause under the pointer, play when paused.
+   With a menu a press does neither, so the ring keeps its number and shows pause when paused. */
 .stashnode-button[data-state=""] .stashnode-icon-download,
 .stashnode-button[data-state="downloading"][data-busy="1"]:not(:hover) .stashnode-icon-download,
-.stashnode-button[data-state="downloading"]:hover .stashnode-icon-pause,
-.stashnode-button[data-state="paused"] .stashnode-icon-play { display: block; }
-.stashnode-button[data-state="downloading"]:hover span,
+.stashnode-button[data-menu][data-state="downloading"][data-busy="1"] .stashnode-icon-download,
+.stashnode-button[data-state="downloading"]:not([data-menu]):hover .stashnode-icon-pause,
+.stashnode-button[data-menu][data-state="paused"] .stashnode-icon-pause,
+.stashnode-button[data-state="paused"]:not([data-menu]) .stashnode-icon-play { display: block; }
+.stashnode-button[data-state="downloading"]:not([data-menu]):hover span,
 .stashnode-button[data-state="paused"] span { display: none; }
 
 .stashnode-button[data-state="downloading"], .stashnode-button[data-state="paused"] {
@@ -70,3 +68,57 @@
 }
 .stashnode-button[data-state="downloading"][data-busy="1"]::before { animation: stashnode-turn 0.9s linear infinite; }
 @keyframes stashnode-turn { to { transform: rotate(1turn); } }
+
+/* What to save, where a site gives a choice. */
+.stashnode-menu {
+  position: fixed;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  min-width: 168px;
+  padding: 5px;
+  border-radius: 12px;
+  background: rgb(13 13 13 / 94%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 50%);
+}
+.stashnode-menu[hidden] { display: none; }
+.stashnode-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 12px 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #f5f5f5;
+  font: 500 13px/1 system-ui, sans-serif;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stashnode-menu button[hidden] { display: none; }
+.stashnode-menu button.stashnode-first { margin-top: 11px; }
+.stashnode-menu button.stashnode-first::before {
+  content: "";
+  position: absolute;
+  right: 9px;
+  left: 9px;
+  height: 1px;
+  margin-top: -47px;
+  background: rgb(255 255 255 / 16%);
+}
+.stashnode-menu button:hover, .stashnode-menu button:focus-visible { background: #d1a03e; color: #0d0d0d; outline: none; }
+.stashnode-menu button > * { pointer-events: none; }
+.stashnode-menu svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

@@ -2,8 +2,9 @@
 // which returns { url, want } (want names one slide of a post) or null, and may say which
 // elements count as media. A target may also carry files(), when the page itself knows the
 // files to save: { files: [{ url, name }], detail } (detail: why there are none). Those are
-// saved without the server. scene(), with the same answer, captures what a video shows now and
-// gets a small button of its own.
+// saved without the server. With choices, a press opens a menu instead of saving at once: each is
+// { id, label, icon, want } or { id, label, icon, files }. While something of that video is being
+// saved the menu also pauses and stops it, so there is no stop button beside the ring.
 (() => {
   const MIN_SIZE = 200;
   const IDLE_MS = 2500; // a still pointer means the post is being watched
@@ -15,6 +16,9 @@
     pause: "M9 6v12M15 6v12",
     play: "M8 5.5v13l11-6.5z",
     stop: "M7 7l10 10M17 7L7 17",
+    video: "M4 6h11v12H4zM15 10.5l5-3v9l-5-3",
+    sound: "M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0M19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0",
+    image: "M4 5h16v14H4zM4 16l5-5 4.5 4.5L16 13l4 4",
     camera: "M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 10a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 1 0 0-6.4",
   };
   const ringColor = (percent) => (percent < 34 ? "#ff8a3d" : percent < 67 ? "#f2c94c" : "#4cc46c");
@@ -33,9 +37,9 @@
 
   // A site may accept smaller media, and find media that the pointer cannot see.
   globalThis.startStashButton = (findTarget, selector = "video, img", { minSize = MIN_SIZE, covered } = {}) => {
-    const make = (className) => {
-      const element = document.createElement("button");
-      element.type = "button";
+    const make = (className, tag = "button") => {
+      const element = document.createElement(tag);
+      if (tag === "button") element.type = "button";
       element.className = className;
       element.hidden = true;
       document.documentElement.append(element);
@@ -43,16 +47,20 @@
     };
     const button = make("stashnode-button");
     const stop = make("stashnode-stop"); // shown beside the ring
-    const camera = make("stashnode-camera"); // below the button, where a scene can be captured
+    const menu = make("stashnode-menu", "div"); // what to save, on sites that give choices
+    menu.setAttribute("role", "menu");
     const text = document.createElement("span");
     button.append(icon("download"), icon("pause"), icon("play"), text);
     stop.append(icon("stop"));
-    const flash = document.createElement("span");
-    camera.append(icon("camera"), flash);
-    camera.title = t("btnScene");
-    camera.setAttribute("aria-label", t("btnScene"));
-    const ours = (element) => element === button || element === stop || element === camera;
-    const hide = () => (button.hidden = stop.hidden = camera.hidden = true);
+    const ours = (element) => element === button || element === stop || menu.contains(element);
+    const closeMenu = () => {
+      menu.hidden = true;
+      button.removeAttribute("aria-expanded");
+    };
+    const hide = () => {
+      button.hidden = stop.hidden = true;
+      closeMenu();
+    };
 
     const states = new Map(); // target key -> { state: "downloading" | "paused" | "done" | "error", progress }
     const percentText = new Intl.NumberFormat(chrome.i18n.getUILanguage(), { style: "percent" });
@@ -60,8 +68,22 @@
     const working = (state) => state === "downloading" || state === "paused";
     // Field by field: a want that went through chrome.storage comes back with its keys reordered.
     const keyOf = ({ url, want }) => JSON.stringify([url, want?.mediaId, want?.video, want?.index, want?.asset, want?.format]);
+    // url -> the wants picked from its menu that are not done yet. The ring shows the last one;
+    // once that is done, the one before it. Without any it shows the video itself.
+    const picked = new Map();
     let target = null;
     let key = null;
+
+    function forget(done) {
+      states.delete(done);
+      for (const [url, wants] of picked) picked.set(url, wants.filter((want) => keyOf({ url, want }) !== done));
+    }
+
+    // What the ring is about, after a pick was added or forgotten.
+    function aim() {
+      if (target?.choices) target.want = picked.get(target.url)?.at(-1) ?? null;
+      key = target ? keyOf(target) : null;
+    }
 
     // The settings page can switch the button off for a site; open tabs follow at once.
     const site = siteOf(location.hostname);
@@ -82,8 +104,9 @@
     function restAfter() {
       clearTimeout(idle);
       idle = setTimeout(() => {
-        if ([button, stop, camera].some((element) => element.matches(":hover"))) restAfter();
+        if ([button, stop, menu].some((element) => element.matches(":hover"))) restAfter();
         else if (states.get(key)?.state !== "downloading") hide();
+        else closeMenu();
       }, IDLE_MS);
     }
 
@@ -94,9 +117,11 @@
       setTimeout(() => {
         finishing.delete(done);
         if (states.get(done)?.state !== "done") return; // pressed again meanwhile
-        states.delete(done);
+        forget(done);
         if (key !== done) return;
-        hide();
+        aim();
+        // Stay for an open menu, and for what is still being saved of the same video.
+        if (menu.hidden && !working(states.get(key)?.state)) hide();
         render();
       }, DONE_MS);
     }
@@ -135,9 +160,12 @@
       const { state, progress } = states.get(key) ?? {};
       const percent = progress?.percent ?? null;
       let label = t(labels[state] || "btnDownload");
+      const choices = Boolean(target?.choices); // a press opens the menu, whatever the state
       if (state === "downloading") {
         const stage = progress ? t(progress.stage === "browser" ? "btnSaving" : "btnServer") : label;
-        label = `${t("btnPause")} · ${stage}`;
+        label = choices ? stage : `${t("btnPause")} · ${stage}`;
+      } else if (state === "paused" && choices) {
+        label = `${t("btnDownload")} · ${t("watchPaused")}`;
       }
       if (working(state) && percent !== null) {
         glide(`${key} ${progress.stage}`, percent);
@@ -154,7 +182,9 @@
       button.dataset.busy = working(state) && percent === null ? "1" : "";
       stop.title = t("btnStop");
       stop.setAttribute("aria-label", t("btnStop"));
-      stop.hidden = button.hidden || !working(state);
+      stop.hidden = button.hidden || !working(state) || choices;
+      button.toggleAttribute("data-menu", choices);
+      if (!menu.hidden) showControls();
       if (state === "done" && !button.hidden) finish(key);
     }
 
@@ -184,10 +214,9 @@
     function place(x, y) {
       const media = enabled ? mediaAt(x, y) : null;
       target = media ? findTarget(media) : null;
-      key = target ? keyOf(target) : null;
+      aim();
       if (!target) return hide();
       button.hidden = false;
-      camera.hidden = !target.scene;
       render();
       restAfter();
       const box = media.getBoundingClientRect();
@@ -198,15 +227,70 @@
       button.style.right = `${right}px`;
       stop.style.top = `${top + 10}px`;
       stop.style.right = `${right + 50}px`;
-      camera.style.top = `${top + 52}px`;
-      camera.style.right = `${right + 6}px`;
+    }
+
+    function menuItem(name, text, onPick) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role", "menuitem");
+      const label = document.createElement("span");
+      label.textContent = text;
+      item.append(icon(name), label);
+      item.stashPick = onPick;
+      return item;
+    }
+
+    // Under the choices, so that these do not move under the pointer when a download ends.
+    const controls = {
+      pause: menuItem("pause", t("btnPause"), () => control("pause")),
+      resume: menuItem("play", t("btnResume"), () => control("resume")),
+      cancel: menuItem("stop", t("btnStop"), () => control("cancel")),
+    };
+    controls.pause.classList.add("stashnode-first");
+    controls.resume.classList.add("stashnode-first");
+
+    function showControls() {
+      const { state } = states.get(key) ?? {};
+      controls.pause.hidden = state !== "downloading";
+      controls.resume.hidden = state !== "paused";
+      controls.cancel.hidden = !working(state);
+    }
+
+    // Below the button, or above it near the bottom of the window.
+    function openMenu() {
+      const { url, choices } = target;
+      menu.replaceChildren(
+        ...choices.map((choice) => menuItem(choice.icon, choice.label, () => pick(url, choice))),
+        ...Object.values(controls),
+      );
+      showControls();
+      menu.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      const anchor = button.getBoundingClientRect();
+      const height = menu.offsetHeight;
+      const below = anchor.bottom + 6;
+      const fits = below + height <= window.innerHeight - 8;
+      menu.style.top = `${fits ? below : Math.max(anchor.top - 6 - height, 8)}px`;
+      menu.style.right = button.style.right;
+    }
+
+    function pick(url, choice) {
+      // Each file made by the page is a download of its own.
+      const want = choice.files ? { asset: `${choice.id} ${Date.now()}` } : choice.want;
+      const others = (picked.get(url) ?? []).filter((other) => keyOf({ url, want: other }) !== keyOf({ url, want }));
+      picked.set(url, [...others, want]);
+      target = { ...target, url };
+      aim();
+      closeMenu();
+      send(url, want, choice.files);
     }
 
     let pointer = null;
     document.addEventListener(
       "mousemove",
       (event) => {
-        if (ours(event.target)) return;
+        // An open menu stays put; it goes once the pointer has left it for a moment.
+        if (ours(event.target) || !menu.hidden) return;
         const queued = pointer !== null;
         pointer = [event.clientX, event.clientY];
         if (queued) return;
@@ -225,52 +309,64 @@
       window.addEventListener(
         type,
         (event) => {
-          if (!ours(event.target)) return;
+          if (!ours(event.target)) return type === "pointerdown" ? closeMenu() : undefined;
           event.stopImmediatePropagation();
           event.preventDefault();
           // detail > 1: the second half of a double click must not pause what the first started.
           if (type !== "click" || event.detail > 1 || !target) return;
           // A story or post may have changed under a resting pointer: look again before sending.
           const pressed = event.target;
+          if (menu.contains(pressed)) return pressed.stashPick?.();
           const shown = key;
           place(event.clientX, event.clientY);
           if (key !== shown) return;
-          if (pressed === camera) captureScene();
-          else press(pressed === stop);
+          press(pressed === stop);
         },
         true,
       );
     }
 
     function press(stopping) {
-      const { state, progress } = states.get(key) ?? {};
+      const { state } = states.get(key) ?? {};
       const { url, want, files } = target;
+      if (target.choices) {
+        if (!menu.hidden) return closeMenu();
+        // A seen error makes room for what else is being saved of this video.
+        if (state === "error") {
+          forget(key);
+          aim();
+          render();
+        }
+        return openMenu();
+      }
       const action = stopping ? "cancel" : { downloading: "pause", paused: "resume" }[state];
-      if (action === "cancel") states.delete(key);
-      else states.set(key, { state: action === "pause" ? "paused" : "downloading", progress });
+      if (action) control(action);
+      else send(url, want, files);
+    }
+
+    // action: "pause" | "resume" | "cancel"
+    function control(action) {
+      const { url, want } = target;
+      if (action === "cancel") {
+        forget(key);
+        aim();
+      } else {
+        states.set(key, { state: action === "pause" ? "paused" : "downloading", progress: states.get(key)?.progress });
+      }
+      closeMenu();
       render();
       restAfter();
-      if (action) chrome.runtime.sendMessage({ type: "control", action, url, want });
-      else if (files) chrome.runtime.sendMessage({ type: "save", url, want, ...found(files) });
-      else chrome.runtime.sendMessage({ type: "download", url, want });
+      chrome.runtime.sendMessage({ type: "control", action, url, want });
     }
 
-    let scene = null; // the capture being saved: { key, timer }
-
-    function showScene(state) {
-      camera.dataset.state = state;
-      flash.textContent = { done: "✓", error: "✕" }[state] ?? "";
-    }
-
-    function captureScene() {
-      if (!target.scene) return; // the video went away under a resting pointer
-      const { url, scene: capture } = target;
-      const want = { asset: `scene ${Date.now()}` };
-      clearTimeout(scene?.timer);
-      scene = { key: keyOf({ url, want }), timer: null };
-      showScene("");
+    function send(url, want, files) {
+      // Picked again while it is being saved: the ring goes on where it is.
+      const before = states.get(key);
+      states.set(key, { state: "downloading", progress: working(before?.state) ? before.progress : undefined });
+      render();
       restAfter();
-      chrome.runtime.sendMessage({ type: "save", url, want, ...found(capture) });
+      if (files) chrome.runtime.sendMessage({ type: "save", url, want, ...found(files) });
+      else chrome.runtime.sendMessage({ type: "download", url, want });
     }
 
     // A page that cannot tell its files sends none: the background reports it.
@@ -285,23 +381,19 @@
 
     chrome.runtime.onMessage.addListener((message) => {
       if (message?.type !== "state") return;
-      if (scene?.key === keyOf(message)) {
-        if (message.state !== "done" && message.state !== "error") return;
-        showScene(message.state);
-        scene.timer = setTimeout(() => showScene(""), DONE_MS);
-        return;
-      }
+      const shown = keyOf(message) === key;
       if (message.state === "cancelled") {
-        states.delete(keyOf(message));
+        forget(keyOf(message));
+        aim();
       } else {
         // Not every report carries a percent: while working, keep the one shown.
         const before = states.get(keyOf(message));
         const progress = message.progress ?? (working(message.state) ? before?.progress : undefined);
         states.set(keyOf(message), { state: message.state, progress });
       }
-      if (keyOf(message) !== key) return;
+      if (!shown) return;
       render();
-      restAfter();
+      if (menu.hidden) restAfter(); // reports every second must not keep an unused menu open
     });
   };
 })();

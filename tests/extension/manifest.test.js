@@ -64,8 +64,8 @@ test("the Instagram media watcher runs inside the page, from the start", () => {
   assert.equal(button.world, undefined); // the button needs the extension's own APIs
 });
 
-test("version is 0.13.0", () => {
-  assert.equal(json("manifest.json").version, "0.13.0");
+test("version is 0.14.0", () => {
+  assert.equal(json("manifest.json").version, "0.14.0");
 });
 
 test("the settings page has the desktop notification switch", () => {
@@ -119,7 +119,7 @@ test("every watched site has the watch button and what it needs", () => {
 test("the youtube settings are on the Download page", () => {
   const page = read("options.html");
   const part = page.slice(page.indexOf('id="downloadMore"'), page.indexOf("<!-- /downloadMore -->"));
-  for (const id of ["ytSave", "ytQuality", "ytSubtitles", "ytLanguage", "ytCover", "ytScene"]) assert.ok(part.includes(`id="${id}"`), id);
+  for (const id of ["ytQuality", "ytSubtitles", "ytLanguage", "ytCover"]) assert.ok(part.includes(`id="${id}"`), id);
   assert.ok(page.indexOf("lib/youtube-options.js") < page.indexOf('src="options.js"'));
 });
 

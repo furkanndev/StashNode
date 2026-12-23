@@ -301,7 +301,7 @@ test("a real toggle tells other tabs, and a change from the popup drops the cach
 });
 
 const VIDEO = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-const YOUTUBE = { youtube: { save: "mp3", quality: "320", subtitles: true, language: "tr", cover: true } };
+const YOUTUBE = { youtube: { quality: "320", subtitles: true, language: "tr", cover: true } };
 
 test("the youtube button also saves what the settings add", async () => {
   const { listeners, calls } = load({ storage: structuredClone(YOUTUBE) });
@@ -310,10 +310,24 @@ test("the youtube button also saves what the settings add", async () => {
   assert.deepEqual(calls.wants, ["mp3:320", "subtitles:tr", "thumbnail"]);
 });
 
+test("a cover picked on the button is saved alone", async () => {
+  const { listeners, calls } = load({ storage: structuredClone(YOUTUBE) });
+  await listeners.message({ type: "download", url: VIDEO, want: { format: "thumbnail" } }, { tab: { id: 1 } });
+  await settle();
+  assert.deepEqual(calls.wants, ["thumbnail"]);
+});
+
+test("a video picked on the button brings what the settings add", async () => {
+  const { listeners, calls } = load({ storage: structuredClone(YOUTUBE) });
+  await listeners.message({ type: "download", url: VIDEO, want: null }, { tab: { id: 1 } });
+  await settle();
+  assert.deepEqual(calls.wants, [null, "subtitles:tr", "thumbnail"]);
+});
+
 test("nothing more is asked for when the first download is refused", async () => {
   const { listeners, calls } = load({ refuse: true, storage: structuredClone(YOUTUBE) });
   await listeners.menu({ menuItemId: "stashnode", pageUrl: VIDEO }, { id: 1 });
-  assert.deepEqual(calls.wants, ["mp3:320"]);
+  assert.deepEqual(calls.wants, [null]);
 });
 
 test("other sites do not follow the youtube settings", async () => {

@@ -9,8 +9,17 @@
     if (area === "local" && changes.youtube) read(changes.youtube.newValue);
   });
 
+  const t = (key) => chrome.i18n.getMessage(key);
+  const LABELS = {
+    video: { label: t("pickVideo"), icon: "video" },
+    mp3: { label: t("pickMp3"), icon: "sound" },
+    thumbnail: { label: t("pickCover"), icon: "image" },
+    scene: { label: t("pickScene"), icon: "camera" },
+  };
+
   // The picture on screen in the video's own size, without the player's controls.
   function capture(video) {
+    if (!video.videoWidth) return { files: [] }; // the video went away under the open menu
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -29,8 +38,9 @@
       coversCenterY: box.top <= window.innerHeight / 2 && box.bottom >= window.innerHeight / 2,
     });
     if (!url) return null;
-    const video = options.scene ? player?.querySelector("video") : null;
+    const video = player?.querySelector("video");
     const ready = video?.videoWidth > 0 && video.readyState >= 2;
-    return { url, want: StashYouTubeOptions.wantsFor(options)[0], scene: ready ? () => capture(video) : null };
+    const choices = StashYouTubeOptions.choicesFor(options, ready ? () => capture(video) : null);
+    return { url, choices: choices.map((choice) => ({ ...choice, ...LABELS[choice.id] })) };
   }, "#movie_player, #shorts-player, img");
 })();

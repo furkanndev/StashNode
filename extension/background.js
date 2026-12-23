@@ -103,11 +103,10 @@ async function youtubeOptions() {
 }
 
 // A download as the settings say: a YouTube video can bring its subtitles and cover along.
-// `want` is what the page's button named; the menu names nothing.
-async function submitAsSet(url, tabId, want) {
+// `want` is what was picked on the page's button; the right-click menu names nothing.
+async function submitAsSet(url, tabId, want = null) {
   if (!url || !StashYouTubeOptions.isYouTube(url)) return submit(url, tabId, [want]);
-  const [main, ...more] = StashYouTubeOptions.wantsFor(await youtubeOptions());
-  return submit(url, tabId, [want === undefined ? main : want, ...more]);
+  return submit(url, tabId, StashYouTubeOptions.wantsFor(await youtubeOptions(), want));
 }
 
 async function submit(url, tabId, wants) {

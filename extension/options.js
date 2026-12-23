@@ -24,7 +24,7 @@ watchNotify.addEventListener("change", async () => {
   if (watchNotify.checked) await chrome.storage.local.remove("watchCursor");
 });
 
-// What the download button saves from YouTube. Open YouTube tabs follow at once.
+// The details and extras of YouTube downloads. Open YouTube tabs follow at once.
 const yt = (name) => document.getElementById(`yt${name}`);
 const languageNames = new Intl.DisplayNames([chrome.i18n.getUILanguage()], { type: "language" });
 yt("Quality").append(...StashYouTubeOptions.QUALITIES.map((quality) => new Option(`${quality} kbps`, quality)));
@@ -32,24 +32,19 @@ yt("Language").append(...StashYouTubeOptions.LANGUAGES.map((language) => new Opt
 
 function drawYouTube(stored) {
   const options = StashYouTubeOptions.readOptions(stored, chrome.i18n.getUILanguage());
-  yt("Save").value = options.save;
   yt("Quality").value = options.quality;
   yt("Subtitles").checked = options.subtitles;
   yt("Language").value = options.language;
   yt("Cover").checked = options.cover;
-  yt("Scene").checked = options.scene;
-  yt("QualityRow").hidden = options.save !== "mp3";
   yt("LanguageRow").hidden = !options.subtitles;
 }
 chrome.storage.local.get("youtube").then(({ youtube }) => drawYouTube(youtube));
 document.getElementById("downloadMore").addEventListener("change", () => {
   const youtube = {
-    save: yt("Save").value,
     quality: yt("Quality").value,
     subtitles: yt("Subtitles").checked,
     language: yt("Language").value,
     cover: yt("Cover").checked,
-    scene: yt("Scene").checked,
   };
   drawYouTube(youtube);
   return chrome.storage.local.set({ youtube });

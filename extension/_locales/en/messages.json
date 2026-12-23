@@ -310,9 +310,6 @@
   "menuCover": {
     "message": "Download the cover photo"
   },
-  "btnScene": {
-    "message": "Take a screenshot of this scene"
-  },
   "errOldServer": {
     "message": "The StashNode server needs an update for this (1.6.0 or newer)."
   },
@@ -325,14 +322,17 @@
   "errScene": {
     "message": "This scene could not be captured."
   },
-  "ytSave": {
-    "message": "What to save"
-  },
-  "ytVideo": {
+  "pickVideo": {
     "message": "Video"
   },
-  "ytMp3": {
-    "message": "Sound only (MP3)"
+  "pickMp3": {
+    "message": "Sound (MP3)"
+  },
+  "pickCover": {
+    "message": "Cover photo"
+  },
+  "pickScene": {
+    "message": "Screenshot"
   },
   "ytQuality": {
     "message": "MP3 quality"
@@ -346,10 +346,7 @@
   "ytCover": {
     "message": "Also save the cover photo"
   },
-  "ytScene": {
-    "message": "Screenshot button on the video"
-  },
   "ytHint": {
-    "message": "The download button on YouTube saves these. For a one-off MP3, subtitles or cover, right-click the video's link. For a screenshot, pause at the scene and press the camera button."
+    "message": "Press the download button on YouTube and pick what to save: the video, its sound, the cover photo or a screenshot. The subtitles and cover chosen here come along with a video or its sound. For a screenshot, pause at the scene first."
   }
 }

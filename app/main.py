@@ -28,7 +28,7 @@ from app.url_utils import (
     title_filename,
 )
 from app.version import BUILD, VERSION
-from app.youtube_formats import KINDS, parse_format, subtitle_language
+from app.youtube_formats import KINDS, name_mark, parse_format
 from app.watch.api import build_router as build_watch_router
 from app.watch.fetch import Fetcher, make_fetcher
 from app.watch.notify import build_channels
@@ -461,8 +461,7 @@ def create_app(
             path = cfg.resolve_download_path(job.file_paths[index])
             if path.is_file():
                 # A browser may ignore the name the extension asks for and use this one.
-                language = subtitle_language(job.media_format)
-                extension = f".{language}{path.suffix}" if language else path.suffix
+                extension = f"{name_mark(job.media_format)}{path.suffix}"
                 named = title_filename(job.title, extension) if job.platform == "youtube" else None
                 return FileResponse(path, filename=named or path.name)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dosya bulunamadı.")

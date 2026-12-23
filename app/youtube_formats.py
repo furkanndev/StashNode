@@ -25,6 +25,14 @@ def subtitle_language(media_format: str) -> str | None:
     return language if kind == "subtitles" else None
 
 
+def name_mark(media_format: str) -> str:
+    """What a file name carries after the title; same as the browser extension's saveName."""
+    if media_format == "thumbnail":
+        return " - kapak"
+    language = subtitle_language(media_format)
+    return f".{language}" if language else ""
+
+
 def pick_subtitle(info: dict[str, Any], language: str) -> str | None:
     """The best subtitle track of a language: written by people, then recognised, then translated."""
 

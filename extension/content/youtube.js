@@ -13,6 +13,7 @@
   const LABELS = {
     video: { label: t("pickVideo"), icon: "video" },
     mp3: { label: t("pickMp3"), icon: "sound" },
+    subtitles: { label: t("pickSubtitles"), icon: "subtitles" },
     thumbnail: { label: t("pickCover"), icon: "image" },
     scene: { label: t("pickScene"), icon: "camera" },
   };

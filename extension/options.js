@@ -36,7 +36,6 @@ function drawYouTube(stored) {
   yt("Subtitles").checked = options.subtitles;
   yt("Language").value = options.language;
   yt("Cover").checked = options.cover;
-  yt("LanguageRow").hidden = !options.subtitles;
 }
 chrome.storage.local.get("youtube").then(({ youtube }) => drawYouTube(youtube));
 document.getElementById("downloadMore").addEventListener("change", () => {

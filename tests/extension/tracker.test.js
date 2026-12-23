@@ -670,6 +670,14 @@ test("a subtitle file carries its language, so players find it", async () => {
   assert.deepEqual(env.downloads.map((d) => d.filename), ["StashNode/Kedi.tr.srt"]);
 });
 
+test("a cover is not named like the video it belongs to", async () => {
+  const env = setup();
+  env.server.job = () => reply(200, { status: "completed", platform: "youtube", title: "Kedi", format: "thumbnail", file_paths: ["youtube/a.jpg"] });
+  await env.tracker.submit(VIDEO, 3, { format: "thumbnail" });
+  await env.tracker.pollOnce();
+  assert.deepEqual(env.downloads.map((d) => d.filename), ["StashNode/Kedi - kapak.jpg"]);
+});
+
 test("a scene that could not be captured has its own message", async () => {
   const env = setup();
   env.tracker.saveHere(VIDEO, 3, { asset: "scene 1" }, [], "why");

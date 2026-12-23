@@ -328,6 +328,9 @@
   "pickMp3": {
     "message": "Ses (MP3)"
   },
+  "pickSubtitles": {
+    "message": "Altyazı (SRT)"
+  },
   "pickCover": {
     "message": "Kapak fotoğrafı"
   },
@@ -347,6 +350,6 @@
     "message": "Yanında kapak fotoğrafını da indir"
   },
   "ytHint": {
-    "message": "YouTube'daki indirme düğmesine basınca ne indirileceğini menüden seçersiniz: video, ses, kapak fotoğrafı veya anlık görüntü. Buradaki altyazı ve kapak, video veya ses indirirken yanında gelir. Anlık görüntü için videoyu o sahnede durdurun."
+    "message": "YouTube'daki indirme düğmesine basınca ne indirileceğini menüden seçersiniz: video, ses, altyazı (burada seçtiğiniz dilde), kapak fotoğrafı veya anlık görüntü. Anahtarları açarsanız altyazı ve kapak, video veya ses indirirken yanında gelir. Anlık görüntü için videoyu o sahnede durdurun."
   }
 }

@@ -32,7 +32,7 @@ test("the settings add nothing to a cover or subtitles picked alone", () => {
 
 test("the button's menu offers a screenshot only where a video can be captured", () => {
   const options = readOptions({ quality: "128" }, "tr");
-  const saved = [["video", null], ["mp3", { format: "mp3:128" }], ["thumbnail", { format: "thumbnail" }]];
+  const saved = [["video", null], ["mp3", { format: "mp3:128" }], ["subtitles", { format: "subtitles:tr" }], ["thumbnail", { format: "thumbnail" }]];
   assert.deepEqual(choicesFor(options, null).map(({ id, want }) => [id, want]), saved);
   const capture = () => ({ files: [] });
   const scene = choicesFor(options, capture).at(-1);

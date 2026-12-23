@@ -1,6 +1,7 @@
 """What can be saved from a YouTube video besides the video itself."""
 
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -269,3 +270,12 @@ def test_a_subtitle_file_is_sent_with_its_language(tmp_path: Path) -> None:
         job = client.post("/download?wait=true", json={"url": VIDEO, "format": "subtitles:tr"}).json()
         sent = client.get(f"/jobs/{job['job_id']}/files/0").headers["content-disposition"]
         assert sent == 'attachment; filename="t.tr.bin"'
+
+
+def test_a_cover_is_not_sent_under_the_name_of_the_video(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    fake = FakeDownloader(settings)
+    with TestClient(create_app(settings=settings, downloader=fake)) as client:  # type: ignore[arg-type]
+        job = client.post("/download?wait=true", json={"url": VIDEO, "format": "thumbnail"}).json()
+        sent = client.get(f"/jobs/{job['job_id']}/files/0").headers["content-disposition"]
+        assert unquote(sent).endswith("t - kapak.bin")

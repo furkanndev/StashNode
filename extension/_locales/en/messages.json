@@ -328,6 +328,9 @@
   "pickMp3": {
     "message": "Sound (MP3)"
   },
+  "pickSubtitles": {
+    "message": "Subtitles (SRT)"
+  },
   "pickCover": {
     "message": "Cover photo"
   },
@@ -347,6 +350,6 @@
     "message": "Also save the cover photo"
   },
   "ytHint": {
-    "message": "Press the download button on YouTube and pick what to save: the video, its sound, the cover photo or a screenshot. The subtitles and cover chosen here come along with a video or its sound. For a screenshot, pause at the scene first."
+    "message": "Press the download button on YouTube and pick what to save: the video, its sound, its subtitles in the language chosen here, the cover photo or a screenshot. With the switches on, the subtitles and cover come along with a video or its sound. For a screenshot, pause at the scene first."
   }
 }

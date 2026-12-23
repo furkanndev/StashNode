@@ -31,6 +31,7 @@
     return [
       { id: "video", want: null },
       { id: "mp3", want: wantFor("mp3", options) },
+      { id: "subtitles", want: wantFor("subtitles", options) },
       { id: "thumbnail", want: wantFor("thumbnail", options) },
       ...(capture ? [{ id: "scene", files: capture }] : []),
     ];

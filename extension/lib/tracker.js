@@ -26,13 +26,14 @@
   }
 
   // The server names files by date, uploader and id; a YouTube video is wanted under its title.
-  // Subtitles also carry their language, which is how players find them.
+  // Subtitles also carry their language, which is how players find them, and a cover says what it is.
   function saveName(path, { platform, title, format }) {
     const name = path.split("/").pop();
     const stem = platform === "youtube" ? api.fileStem(title) : "";
     if (!stem) return name;
     const language = /^subtitles:(.+)$/.exec(format ?? "")?.[1];
-    return `${stem}${language ? `.${language}` : ""}${name.slice(name.lastIndexOf("."))}`;
+    const mark = language ? `.${language}` : format === "thumbnail" ? " - kapak" : "";
+    return `${stem}${mark}${name.slice(name.lastIndexOf("."))}`;
   }
 
   function createTracker({ fetch, store, download, transfer, report, now }) {

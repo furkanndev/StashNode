@@ -271,12 +271,13 @@ class WatchStore:
             self._conn.execute("UPDATE watch_feeds SET next_check_at = ? WHERE next_check_at < ?", (at, at))
             self._conn.commit()
 
-    def cap_next_checks(self, at: str) -> None:
-        """No healthy feed waits longer than this; failing feeds keep their backoff, photos their own pace."""
+    def cap_next_checks(self, platform: Platform, at: str) -> None:
+        """No healthy feed of the platform waits longer than this; failing feeds keep their backoff, photos their own pace."""
         with self._lock:
             self._conn.execute(
-                "UPDATE watch_feeds SET next_check_at = ? WHERE failures = 0 AND kind != 'avatar' AND next_check_at > ?",
-                (at, at),
+                "UPDATE watch_feeds SET next_check_at = ? WHERE failures = 0 AND kind != 'avatar' AND next_check_at > ? "
+                "AND profile_id IN (SELECT id FROM watched_profiles WHERE platform = ?)",
+                (at, at, platform),
             )
             self._conn.commit()
 

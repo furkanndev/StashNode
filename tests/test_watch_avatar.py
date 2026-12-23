@@ -129,7 +129,7 @@ def test_photos_are_looked_at_twice_a_day(env) -> None:  # noqa: F811
     assert kinds.count("avatar") <= 3 and kinds.count("posts") > 15
     # A shorter interval for posts leaves the photo alone.
     before = {f.kind: f.next_check_at for f in env.store.feeds_of(1)}
-    env.store.cap_next_checks(env.clock.now.isoformat(timespec="seconds"))
+    env.store.cap_next_checks("x", env.clock.now.isoformat(timespec="seconds"))
     after = {f.kind: f.next_check_at for f in env.store.feeds_of(1)}
     assert after["avatar"] == before["avatar"] and AVATAR_INTERVAL == timedelta(hours=12)
 

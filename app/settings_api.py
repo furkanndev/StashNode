@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 
-from app.config import Settings
+from app.config import MIN_WATCH_FAST_INTERVAL, MIN_WATCH_INTERVAL, Settings
 from app.cookie_files import SITES, CookieFileError, cookie_state, delete_cookie, save_cookie
 from app.settings_store import (
     LoginLocked,
@@ -35,7 +35,7 @@ Scope = Literal["watch", "download"]
 
 MAX_COOKIE_CHARS = 1_000_000
 MAX_BODY_BYTES = 5_000_000  # a cookie file of the allowed size, JSON-escaped
-MIN_INTERVAL, MAX_INTERVAL = 15, 1440
+MAX_INTERVAL = 1440
 
 _TOPIC = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _NTFY_TOKEN = re.compile(r"[\x21-\x7e]{1,200}")
@@ -113,13 +113,23 @@ def _telegram_values(data: dict[str, Any], current: Settings) -> dict[str, str |
     return {"bot_token": token, "chat_id": chat}
 
 
+def _interval(value: Any, minimum: int, name: str) -> str:
+    if type(value) is not int or not minimum <= value <= MAX_INTERVAL:
+        raise _bad(f"{name} {minimum} ile {MAX_INTERVAL} dakika arasında olmalı.")
+    return str(value)
+
+
 def _watch_values(data: dict[str, Any], current: Settings) -> dict[str, str | None]:
-    enabled, interval = data.get("enabled"), data.get("interval_minutes")
+    enabled = data.get("enabled")
     if not isinstance(enabled, bool):
         raise _bad("Takip açık veya kapalı olmalı.")
-    if type(interval) is not int or not MIN_INTERVAL <= interval <= MAX_INTERVAL:
-        raise _bad(f"Kontrol aralığı {MIN_INTERVAL} ile {MAX_INTERVAL} dakika arasında olmalı.")
-    return {"enabled": "1" if enabled else "0", "interval_minutes": str(interval)}
+    # A page opened before an update does not send the fast interval: keep the one in use.
+    fast = data.get("fast_interval_minutes", current.watch_fast_interval_minutes)
+    return {
+        "enabled": "1" if enabled else "0",
+        "interval_minutes": _interval(data.get("interval_minutes"), MIN_WATCH_INTERVAL, "Instagram ve TikTok kontrol aralığı"),
+        "fast_interval_minutes": _interval(fast, MIN_WATCH_FAST_INTERVAL, "X ve YouTube kontrol aralığı"),
+    }
 
 
 _VALUES: dict[str, Callable[[dict[str, Any], Settings], dict[str, str | None]]] = {
@@ -161,6 +171,7 @@ def _view(base: Settings, store: SettingsStore) -> dict[str, Any]:
         "watch": {
             "enabled": current.watch_enabled,
             "interval_minutes": current.watch_interval_minutes,
+            "fast_interval_minutes": current.watch_fast_interval_minutes,
             "source": source("watch", "default"),
         },
         "cookies": {

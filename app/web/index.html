@@ -460,8 +460,10 @@
           <h2 lang="en">Profile watch</h2>
           <form id="setwatch">
             <label class="check"><input id="watchon" type="checkbox"><span lang="tr">Takip açık</span><span lang="en">Watching is on</span></label>
-            <label for="watchevery"><span lang="tr">Kontrol aralığı (dakika, 15–1440)</span><span lang="en">Check interval (minutes, 15–1440)</span></label>
+            <label for="watchevery"><span lang="tr">Instagram ve TikTok kontrol aralığı (dakika, 15–1440)</span><span lang="en">Instagram and TikTok check interval (minutes, 15–1440)</span></label>
             <input id="watchevery" type="number" min="15" max="1440" step="1" required>
+            <label for="watchfast"><span lang="tr">X ve YouTube kontrol aralığı (dakika, 5–1440)</span><span lang="en">X and YouTube check interval (minutes, 5–1440)</span></label>
+            <input id="watchfast" type="number" min="5" max="1440" step="1" required>
             <div class="row"><button type="submit"><span lang="tr">Kaydet</span><span lang="en">Save</span></button><button type="button" class="plain" data-clear="watch" hidden><span lang="tr">Sil</span><span lang="en">Remove</span></button></div>
             <p role="status"></p>
           </form>
@@ -1035,6 +1037,7 @@
       if (groups.includes("watch")) {
         $("watchon").checked = saved.watch.enabled;
         $("watchevery").value = saved.watch.interval_minutes;
+        $("watchfast").value = saved.watch.fast_interval_minutes;
       }
       drawSettings();
     }
@@ -1125,7 +1128,11 @@
     }
     settingsForm("setntfy", "ntfy", () => ({ url: $("ntfyurl").value, topic: $("ntfytopic").value, token: $("ntfytoken").value }));
     settingsForm("settelegram", "telegram", () => ({ bot_token: $("tgtoken").value, chat_id: $("tgchat").value }));
-    settingsForm("setwatch", "watch", () => ({ enabled: $("watchon").checked, interval_minutes: Number($("watchevery").value) }));
+    settingsForm("setwatch", "watch", () => ({
+      enabled: $("watchon").checked,
+      interval_minutes: Number($("watchevery").value),
+      fast_interval_minutes: Number($("watchfast").value),
+    }));
 
     $("tgfind").addEventListener("click", async () => {
       const status = $("settelegram").querySelector('[role="status"]');

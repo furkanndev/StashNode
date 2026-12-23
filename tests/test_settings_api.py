@@ -98,7 +98,7 @@ def test_empty_settings(client: TestClient) -> None:
     body = client.get("/settings").json()
     assert body["ntfy"] == {"url": None, "topic": None, "token_saved": False, "source": None}
     assert body["telegram"] == {"chat_id": None, "token_saved": False, "source": None}
-    assert body["watch"] == {"enabled": False, "interval_minutes": 45, "source": "env"}
+    assert body["watch"] == {"enabled": False, "interval_minutes": 45, "fast_interval_minutes": 5, "source": "env"}
     missing = {"state": "missing", "expires_at": None}
     assert body["cookies"] == {
         "watch": {"instagram": missing},
@@ -184,6 +184,10 @@ def test_delete_returns_to_env(tmp_path: Path) -> None:
     ("watch", {"enabled": True, "interval_minutes": 14}), ("watch", {"enabled": True, "interval_minutes": 1441}),
     ("watch", {"enabled": "evet", "interval_minutes": 45}), ("watch", {"enabled": True, "interval_minutes": True}),
     ("watch", {}),
+    ("watch", {"enabled": True, "interval_minutes": 45, "fast_interval_minutes": 4}),
+    ("watch", {"enabled": True, "interval_minutes": 45, "fast_interval_minutes": 1441}),
+    ("watch", {"enabled": True, "interval_minutes": 45, "fast_interval_minutes": True}),
+    ("watch", {"enabled": True, "interval_minutes": 45, "fast_interval_minutes": None}),
 ])
 def test_bad_values_are_refused(client: TestClient, path: str, body: dict) -> None:
     res = client.put(f"/settings/{path}", json=body)
@@ -277,6 +281,21 @@ def test_home_page_has_settings_tab(client: TestClient) -> None:
         assert f'data-clear="{group}"' in html
     for box in ("ntfytoken", "tgtoken"):  # or a password manager fills the settings password in
         assert f'id="{box}" type="password" autocomplete="new-password"' in html
+
+
+def test_fast_interval_is_saved_and_used(client: TestClient) -> None:
+    body = {"enabled": False, "interval_minutes": 45, "fast_interval_minutes": 10}
+    assert client.put("/settings/watch", json=body).json()["watch"] == {**body, "source": "web"}
+    assert client.app.state.watch.settings.watch_fast_interval_minutes == 10
+    # A page opened before the update does not send it: what was saved stays.
+    old_page = client.put("/settings/watch", json={"enabled": False, "interval_minutes": 60}).json()["watch"]
+    assert (old_page["interval_minutes"], old_page["fast_interval_minutes"]) == (60, 10)
+
+
+def test_home_page_has_both_intervals(client: TestClient) -> None:
+    html = client.get("/").text
+    assert 'id="watchevery" type="number" min="15"' in html and 'id="watchfast" type="number" min="5"' in html
+    assert "fast_interval_minutes: Number(" in html and "saved.watch.fast_interval_minutes" in html
 
 
 def test_saving_the_interval_keeps_the_platform_switches(client: TestClient) -> None:

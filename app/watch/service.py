@@ -32,6 +32,7 @@ from app.watch.notify import (
 )
 from app.watch.profiles import (
     COOKIE_PLATFORMS,
+    FAST_PLATFORMS,
     WATCHED_PLATFORMS,
     Platform,
     feed_requires_cookie,
@@ -58,6 +59,10 @@ def _utcnow() -> datetime:
 
 def _iso(value: datetime) -> str:
     return value.isoformat(timespec="seconds")
+
+
+def _interval_minutes(settings: Settings, platform: Platform) -> int:
+    return settings.watch_fast_interval_minutes if platform in FAST_PLATFORMS else settings.watch_interval_minutes
 
 
 def _new_item(entry: FeedEntry) -> NewItem:
@@ -158,11 +163,12 @@ class WatchService:
         Switching off does not cancel the task: a notification already sent but not yet recorded
         would be sent again later. The loop ends by itself after the work in hand.
         """
-        shorter = settings.watch_interval_minutes < self.settings.watch_interval_minutes
-        self.settings = settings
+        before, self.settings = self.settings, settings
         self.channels = channels
-        if shorter:
-            self.store.cap_next_checks(_iso(self._clock() + timedelta(minutes=settings.watch_interval_minutes)))
+        for platform in WATCHED_PLATFORMS:
+            minutes = _interval_minutes(settings, platform)
+            if minutes < _interval_minutes(before, platform):
+                self.store.cap_next_checks(platform, _iso(self._clock() + timedelta(minutes=minutes)))
         self._wake.set()
         await self.start()
 
@@ -312,7 +318,7 @@ class WatchService:
     def _next_check(self, feed: Feed, now: datetime, failures: int) -> str:
         if feed.kind == "avatar":  # rarely changes: the same pace after a failure
             return _iso(next_check_at(now, int(AVATAR_INTERVAL.total_seconds() // 60), 0, self._rand))
-        return _iso(next_check_at(now, self.settings.watch_interval_minutes, failures, self._rand))
+        return _iso(next_check_at(now, _interval_minutes(self.settings, feed.platform), failures, self._rand))
 
     def _save_needs_login(self, feed: Feed, now: datetime) -> None:
         self.store.save_check(

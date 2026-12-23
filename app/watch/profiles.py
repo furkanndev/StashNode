@@ -15,6 +15,8 @@ FeedKind = Literal["posts", "stories", "avatar"]
 WATCHED_PLATFORMS: tuple[Platform, ...] = ("instagram", "x", "tiktok", "youtube")
 # Every other platform is only ever read signed out.
 COOKIE_PLATFORMS: tuple[Platform, ...] = ("instagram",)
+# Checked at their own, shorter interval. Never one that uses a cookie: its account would pay for it.
+FAST_PLATFORMS: tuple[Platform, ...] = ("x", "youtube")
 
 PLATFORM_LABEL: dict[str, str] = {"instagram": "Instagram", "x": "X", "tiktok": "TikTok", "youtube": "YouTube"}
 

@@ -198,9 +198,9 @@ def test_cap_next_checks_leaves_backoff_alone(store: WatchStore) -> None:
     far = "2026-12-23T00:00:00+00:00"
     _save(store, fine.id, next_check_at=far)
     _save(store, failing.id, next_check_at=far, failures=2, success=False)
-    store.cap_next_checks(LATER)
+    store.cap_next_checks("instagram", LATER)
     assert [f.next_check_at for f in store.feeds_of(p.id)] == [LATER, far]
-    store.cap_next_checks(far)  # never pushes a check back
+    store.cap_next_checks("instagram", far)  # never pushes a check back
     assert store.feeds_of(p.id)[0].next_check_at == LATER
 
 

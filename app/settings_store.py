@@ -30,11 +30,16 @@ WATCH_OFF_KEY = "watch_platforms.off"  # not in GROUPS: saving the watch group r
 GROUPS: dict[str, dict[str, str]] = {
     "ntfy": {"url": "ntfy_url", "topic": "ntfy_topic", "token": "ntfy_token"},
     "telegram": {"bot_token": "telegram_bot_token", "chat_id": "telegram_chat_id"},
-    "watch": {"enabled": "watch_enabled", "interval_minutes": "watch_interval_minutes"},
+    "watch": {
+        "enabled": "watch_enabled",
+        "interval_minutes": "watch_interval_minutes",
+        "fast_interval_minutes": "watch_fast_interval_minutes",
+    },
 }
 _CONVERT: dict[str, Callable[[str], Any]] = {
     "watch_enabled": lambda value: value == "1",
     "watch_interval_minutes": int,
+    "watch_fast_interval_minutes": int,
 }
 
 

@@ -177,7 +177,7 @@ def test_x_and_tiktok_never_get_a_cookie(env) -> None:
     assert len(env.fetcher.calls) == 5 and not any(used for *_, used in env.fetcher.calls)
     feed = _posts_feed(env, x)
     assert feed.failures == 1 and not feed.needs_login
-    assert feed.next_check_at == (START + timedelta(minutes=90)).isoformat(timespec="seconds")
+    assert feed.next_check_at == (START + timedelta(minutes=10)).isoformat(timespec="seconds")
     assert env.svc.feed_status(feed, paused=False) == "error"
     assert (env.settings.watch_cookies_dir / "x.txt").is_file()
 
@@ -542,6 +542,71 @@ def test_shorter_interval_pulls_checks_in(env) -> None:
     run(go())
     limit = (START + timedelta(minutes=15)).isoformat(timespec="seconds")
     assert {f.next_check_at for f in env.store.feeds_of(p.id) if f.kind != "avatar"} == {limit}
+
+
+ALL_PROFILES = (
+    "https://x.com/nasa", "https://www.youtube.com/@nasa", "https://www.tiktok.com/@zeynep", "https://www.instagram.com/ayse/",
+)
+
+
+def waits(env) -> dict[tuple[str, str], float]:
+    """Minutes until the next check of every feed but the photos."""
+    return {
+        (f.platform, f.kind): (datetime.fromisoformat(f.next_check_at) - env.clock.now).total_seconds() / 60
+        for p in env.store.list_profiles() for f in env.store.feeds_of(p.id) if f.kind != "avatar"
+    }
+
+
+def test_only_x_and_youtube_are_checked_at_the_fast_interval(env) -> None:
+    env.cookie("instagram")
+    for url in ALL_PROFILES:
+        env.svc.add_profile(url)
+    run(env.svc.run_due_once())
+    fast = {key: wait for key, wait in waits(env).items() if wait < 10}
+    slow = {key: wait for key, wait in waits(env).items() if wait >= 10}
+    assert set(fast) == {("x", "posts"), ("youtube", "posts")}
+    assert all(4.5 <= wait <= 5.5 for wait in fast.values())
+    assert set(slow) == {("tiktok", "posts"), ("tiktok", "stories"), ("instagram", "posts"), ("instagram", "stories")}
+    assert all(40.5 <= wait <= 49.5 for wait in slow.values())
+
+
+def test_the_fast_interval_leaves_the_profile_photo_alone(env) -> None:
+    p = env.svc.add_profile("https://x.com/nasa")
+    run(env.svc.run_due_once())
+    [avatar] = [f for f in env.store.feeds_of(p.id) if f.kind == "avatar"]
+    assert datetime.fromisoformat(avatar.next_check_at) - START > timedelta(hours=10)
+
+
+def test_a_failing_fast_feed_still_backs_off(env) -> None:
+    env.svc.add_profile("https://x.com/nasa")
+    env.fetcher.set("x", "nasa", "posts", FeedFetchError("HTTP 500", auth=False))
+    seen = []
+    for _ in range(3):
+        run(env.svc.run_due_once())
+        seen.append(waits(env)[("x", "posts")])
+        env.clock.advance(minutes=seen[-1])
+    assert seen == [10, 20, 40]
+
+
+@pytest.mark.parametrize("change,moved,limit", [
+    ({"watch_fast_interval_minutes": 5}, {"x", "youtube"}, 5),
+    ({"watch_interval_minutes": 15}, {"tiktok", "instagram"}, 15),
+])
+def test_a_shorter_interval_pulls_in_only_its_own_platforms(env, change, moved, limit) -> None:
+    env.svc.settings = changed(env, watch_fast_interval_minutes=60)
+    env.cookie("instagram")
+    for url in ALL_PROFILES:
+        env.svc.add_profile(url)
+    run(env.svc.run_due_once())
+    before = waits(env)
+
+    async def go():
+        await env.svc.apply(changed(env, **change), [env.channel])
+        await env.svc.stop()
+
+    run(go())
+    for (platform, kind), wait in waits(env).items():
+        assert wait == (limit if platform in moved else before[(platform, kind)])
 
 
 def test_disable_lets_the_running_check_finish_and_stops(env) -> None:

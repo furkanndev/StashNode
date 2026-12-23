@@ -79,6 +79,14 @@ def test_watch_group_types(store: SettingsStore) -> None:
     assert s.watch_enabled is False and s.watch_interval_minutes == 60
 
 
+def test_fast_interval_saved_or_left_to_the_environment(store: SettingsStore) -> None:
+    base = make_settings(watch_fast_interval_minutes=7)
+    store.set_group("watch", {"enabled": "1", "interval_minutes": "60"})  # saved by an older version
+    assert effective_settings(base, store).watch_fast_interval_minutes == 7
+    store.set_group("watch", {"enabled": "1", "interval_minutes": "60", "fast_interval_minutes": "10"})
+    assert effective_settings(base, store).watch_fast_interval_minutes == 10
+
+
 def test_settings_survive_reopen(tmp_path: Path) -> None:
     first = SettingsStore(tmp_path / "db.sqlite")
     first.set_group("ntfy", {"url": "https://n", "topic": "t", "token": None})

@@ -68,6 +68,7 @@ def watch_out(watch: WatchService) -> dict[str, Any]:
     return {
         "enabled": watch.enabled,
         "interval_minutes": watch.settings.watch_interval_minutes,
+        "fast_interval_minutes": watch.settings.watch_fast_interval_minutes,
         "channels": watch.channel_names,
         "cookies": watch.cookie_status(),
         "platforms": {platform: watch.platform_on(platform) for platform in WATCHED_PLATFORMS},

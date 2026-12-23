@@ -39,6 +39,10 @@ def _parse_int(raw: str | None, default: int, minimum: int = 0) -> int:
     return max(minimum, value)
 
 
+MIN_WATCH_INTERVAL = 15
+MIN_WATCH_FAST_INTERVAL = 5
+
+
 @dataclass(frozen=True)
 class Settings:
     """Immutable runtime configuration for StashNode."""
@@ -55,6 +59,7 @@ class Settings:
     disks_dir: Path | None = None
     watch_enabled: bool = True
     watch_interval_minutes: int = 45
+    watch_fast_interval_minutes: int = 5  # X and YouTube
     ntfy_url: str | None = None
     ntfy_topic: str | None = None
     ntfy_token: str | None = None
@@ -127,7 +132,10 @@ def load_settings() -> Settings:
         transcode_if_needed=_parse_bool(os.getenv("TRANSCODE_IF_NEEDED"), True),
         log_level=(os.getenv("LOG_LEVEL") or "INFO").strip().upper(),
         watch_enabled=_parse_bool(os.getenv("WATCH_ENABLED"), True),
-        watch_interval_minutes=_parse_int(os.getenv("WATCH_INTERVAL_MINUTES"), 45, minimum=15),
+        watch_interval_minutes=_parse_int(os.getenv("WATCH_INTERVAL_MINUTES"), 45, minimum=MIN_WATCH_INTERVAL),
+        watch_fast_interval_minutes=_parse_int(
+            os.getenv("WATCH_FAST_INTERVAL_MINUTES"), 5, minimum=MIN_WATCH_FAST_INTERVAL
+        ),
         ntfy_url=(_parse_text(os.getenv("NTFY_URL")) or "").rstrip("/") or None,
         ntfy_topic=_parse_text(os.getenv("NTFY_TOPIC")),
         ntfy_token=_parse_text(os.getenv("NTFY_TOKEN")),

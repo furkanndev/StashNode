@@ -282,7 +282,7 @@ StashNode can keep an eye on X, Instagram, TikTok and YouTube profiles and notif
 
 Open the web interface and use the **Profile watch** section: paste a profile link (`instagram.com/user`, `x.com/user`, `tiktok.com/@user`, `youtube.com/@channel`) and press **Add**. Everything already on the profile counts as seen, so you are not flooded with old posts. Each account can be checked now, paused or removed, and **Recently found** lists what was found lately.
 
-The server checks every profile about every 45 minutes (`WATCH_INTERVAL_MINUTES`, at least 15), with random gaps between checks. It looks only at an account's **five newest posts** (pinned old ones do not count) and at all of its current stories; if more than five posts appear between two checks, the older ones are not announced. More than three new items from one account in one round arrive as a single summary ("5 yeni story"). If an account cannot be checked three times in a row you get one warning, and another when it works again.
+The server checks X and YouTube profiles about every 5 minutes (`WATCH_FAST_INTERVAL_MINUTES`, at least 5) and Instagram and TikTok profiles about every 45 minutes (`WATCH_INTERVAL_MINUTES`, at least 15), with random gaps between checks; a long watch list stretches the short interval. Both can be changed on the [Settings page](#settings-page). If X starts refusing the checks, make its interval longer. It looks only at an account's **five newest posts** (pinned old ones do not count) and at all of its current stories; if more than five posts appear between two checks, the older ones are not announced. More than three new items from one account in one round arrive as a single summary ("5 yeni story"). If an account cannot be checked three times in a row you get one warning, and another when it works again.
 
 On X, TikTok and YouTube the **profile photo** is looked at about twice a day, and on **Check now**. The photo in place when watching starts counts as seen; a new one is announced with its picture. Removing the photo is not announced on X. A photo that cannot be read shows as an error in the list but sends no warning.
 
@@ -306,7 +306,7 @@ Use **Send a test notification** in the web interface to check the setup. `WATCH
 
 Upload the Instagram watch cookie on the [Settings page](#settings-page), or put it in **`config/cookies/watch/instagram.txt`** (Netscape format as in [Adding Cookies](#adding-cookies-if-instagram--x--facebook-fail)). It is used only by profile watch and **does not change how downloads work**; downloads keep using `config/cookies/` alone. Without it, stories show **login required** and start on their own once the file is in place. An `x.txt` or `tiktok.txt` left in that folder by an older version is ignored.
 
-> **Use a secondary account for the watch cookie, never your main account.** Automated checking breaks the platforms' terms of use, and the account whose cookie is used may be limited or banned. Keep the watch list short and the interval long.
+> **Use a secondary account for the watch cookie, never your main account.** Automated checking breaks the platforms' terms of use, and the account whose cookie is used may be limited or banned. Keep the watch list short and the Instagram interval long.
 
 ## Adding Cookies (If Instagram / X / Facebook Fail)
 
